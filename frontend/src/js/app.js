@@ -4,6 +4,14 @@ function setTheme(t) {
   document.getElementById('theme-btn').innerHTML = UI.icon(t === 'dark' ? 'sun' : 'moon');
 }
 
+function updateBalanceChip() {
+  const el = document.getElementById('top-bal');
+  el.textContent = Budget.isSet() ? UI.money(Budget.balance()) : 'Not set';
+  el.parentElement.classList.toggle('unset', !Budget.isSet());
+}
+window.addEventListener('budget:change', updateBalanceChip);
+updateBalanceChip();
+
 buildNav();
 document.getElementById('today').textContent =
   new Date().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

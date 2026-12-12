@@ -1,6 +1,7 @@
 const routes = {
   '/dashboard': DashboardPage,
   '/employees': EmployeesPage,
+  '/budget': BudgetPage,
   '/payroll': PayrollPage,
   '/payslips': PayslipsPage,
   '/oslab': OSLabPage,
@@ -9,6 +10,7 @@ const routes = {
 const NAV = [
   ['/dashboard', 'Dashboard', 'dashboard'],
   ['/employees', 'Employees', 'employees'],
+  ['/budget', 'Budget', 'wallet'],
   ['/payroll', 'Payroll Run', 'payroll'],
   ['/payslips', 'Payslips', 'payslips'],
   ['/oslab', 'OS Lab', 'oslab'],
