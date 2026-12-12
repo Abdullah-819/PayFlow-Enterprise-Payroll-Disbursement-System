@@ -2,9 +2,51 @@
 
 PayFlow is an Operating Systems semester project that simulates an enterprise payroll disbursement system. It handles employee management, salary calculation, tax and deductions, payslip generation, and bulk payment processing. The system uses payroll as a real-world scenario to demonstrate core OS concepts such as CPU scheduling, process synchronization, deadlock handling, memory management, and file system operations. It is built with a separate backend and frontend.
 
+## Tech Stack
+- **Backend:** Python 3.13, FastAPI, SQLAlchemy, pytest
+- **Frontend:** plain HTML, CSS and JavaScript (no build step), bento-grid layout, light and dark themes
+- **Colour palette:** Wisteria bloom (lavender `#D3D3FF` as the main colour, violet `#9400D3`, thistle `#D8BFD8`, orchid `#ED80E9`)
+
+## Quick Start
+
+Backend (from `backend/`):
+```
+python -m pip install --user -r requirements.txt -r requirements-dev.txt
+copy .env.example .env
+python -m uvicorn src.main:app --reload
+```
+API docs at http://localhost:8000/docs
+
+Frontend (from `frontend/`):
+```
+python -m http.server 5500
+```
+Open http://localhost:5500
+
+## Project Status
+
+| Area | Status |
+|------|--------|
+| Project structure, backend skeleton, health endpoint | Done |
+| Frontend: Dashboard, Employees, Budget, Payroll Run, Payslips, OS Lab | Done (runs on sample data) |
+| Budget: one-time company budget, funds adjustments, ledger, salary deductions | Done (stored in browser `localStorage`) |
+| Payroll Run: pipeline, worker pool, mutex-protected balance, funds check | Done (browser demo) |
+| Backend: database models, auth, payroll calculation, APIs | Planned |
+| Backend OS modules (scheduler, sync, deadlock, memory, filesystem, IPC) | Planned |
+
+The frontend uses mock data and a browser-side simulation until the backend endpoints exist. Each page tries the real API first and falls back to the mock data.
+
+## Frontend Features
+- **Dashboard:** live company account balance, payroll totals, department chart, workforce status and top earners.
+- **Employees:** searchable, filterable employee list with department and salary-band summaries.
+- **Budget:** set the company budget once, then add or deduct funds. Every movement is recorded in a ledger.
+- **Payroll Run:** animated pipeline (Draft, Calculated, HR Review, Finance Approval, Disbursed), a worker pool paying employees in parallel, a mutex around the shared balance, an insufficient-funds check, and a live activity timeline. Salaries are deducted from the company budget.
+- **Payslips:** per-employee payslip with earnings, deductions and a take-home breakdown. Printable.
+- **OS Lab:** CPU scheduling (FCFS, SJF, Round Robin, Priority) with a Gantt chart and waiting and turnaround times.
+
 ## Structure
-- `backend/` - API, business logic, database
-- `frontend/` - web client
+- `backend/` - API, business logic, database (Python / FastAPI)
+- `frontend/` - web client (HTML / CSS / JavaScript)
 - `docs/` - documentation
 - `scripts/` - utility scripts
 
@@ -41,4 +83,4 @@ backend/src/
 └── ipc/          # pipes, message queues, shared memory
 ```
 
-The frontend dashboard visualizes these concepts live: scheduler Gantt chart, thread queues, lock status and memory pages.
+The frontend dashboard visualizes these concepts live. The scheduler Gantt chart and the worker pool with its mutex are already shown; thread queues, memory pages and the remaining concepts are planned.
