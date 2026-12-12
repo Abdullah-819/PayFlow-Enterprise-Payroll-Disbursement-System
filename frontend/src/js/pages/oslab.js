@@ -59,35 +59,41 @@ const OSLabPage = {
 
   async render() {
     const concepts = [
-      ['Synchronization', 'Mutex-protected company balance, race-condition demo, producer-consumer, readers-writers'],
-      ['Deadlock', 'Deadlock demo, detection and Banker\'s algorithm'],
-      ['Memory management', 'Employee record cache with FIFO / LRU paging, page-fault count'],
-      ['File system', 'Permissions, journaling for crash recovery, disk scheduling'],
-      ['IPC', 'Message queue between the calculation and disbursement modules'],
+      ['Synchronization', 'Mutex-protected company balance, race-condition demo, producer-consumer, readers-writers', 'c4'],
+      ['Deadlock', 'Deadlock demo, detection and Banker\'s algorithm', 'c4'],
+      ['Memory management', 'Employee record cache with FIFO / LRU paging, page-fault count', 'c4'],
+      ['File system', 'Permissions, journaling for crash recovery, disk scheduling', 'c6'],
+      ['IPC', 'Message queue between the calculation and disbursement modules', 'c6'],
     ];
     return `
       ${UI.header('OS Lab', 'Operating system concepts applied to payroll processing')}
       ${UI.note('Scheduler preview runs in the browser with sample jobs. It will be wired to the backend scheduler module.')}
-      <div class="card">
-        <h2>CPU Scheduling: payroll jobs</h2>
-        <div class="toolbar">
-          <select id="algo">
-            <option value="FCFS">FCFS</option><option value="SJF">SJF (non-preemptive)</option>
-            <option value="RR">Round Robin</option><option value="PRIORITY">Priority (lower = higher)</option>
-          </select>
-          <label class="muted" id="q-wrap" style="display:none">Quantum <input id="quantum" type="number" min="1" value="2" style="width:70px"></label>
+      <div class="bento">
+        <div class="card c12">
+          <div class="tile-title"><h2>CPU Scheduling: payroll jobs</h2>
+            <div class="toolbar" style="margin:0">
+              <select id="algo">
+                <option value="FCFS">FCFS</option><option value="SJF">SJF (non-preemptive)</option>
+                <option value="RR">Round Robin</option><option value="PRIORITY">Priority (lower = higher)</option>
+              </select>
+              <label class="muted" id="q-wrap" style="display:none">Quantum <input id="quantum" type="number" min="1" value="2" style="width:70px"></label>
+            </div>
+          </div>
+          <div class="gantt" id="gantt"></div>
+          <div class="gantt-axis" id="axis"></div>
         </div>
-        <div class="gantt" id="gantt"></div>
-        <div class="gantt-axis" id="axis"></div>
-        <div class="table-wrap"><table style="margin-top:1.25rem">
-          <thead><tr><th>Job</th><th>Name</th><th class="num">Arrival</th><th class="num">Burst</th><th class="num">Priority</th><th class="num">Waiting</th><th class="num">Turnaround</th></tr></thead>
-          <tbody id="sched-body"></tbody>
-        </table></div>
-        <div class="avg-row" id="avg"></div>
-      </div>
-      <div class="card"><h2>Coming next</h2><div class="planned">
-        ${concepts.map(c => `<div class="item"><b>${UI.esc(c[0])}</b><p>${UI.esc(c[1])}</p>${UI.badge('Planned', 'info')}</div>`).join('')}
-      </div></div>`;
+        <div class="card c8 r3">
+          <div class="tile-title"><h2>Jobs</h2></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Job</th><th>Name</th><th class="num">Arrival</th><th class="num">Burst</th><th class="num">Priority</th><th class="num">Waiting</th><th class="num">Turnaround</th></tr></thead>
+            <tbody id="sched-body"></tbody>
+          </table></div>
+        </div>
+        ${UI.stat('Average waiting time', '-', 'clock', 'amber', 'time units a job waits in the ready queue', 'c4', 'm-wait')}
+        ${UI.stat('Average turnaround time', '-', 'send', 'indigo', 'arrival to completion', 'c4', 'm-turn')}
+        ${UI.stat('Total time', '-', 'oslab', 'green', 'until the last job finishes', 'c4', 'm-total')}
+        ${concepts.map(c => `<div class="card planned-tile ${c[2]}"><div class="tile-title" style="margin-bottom:.5rem"><h2>${UI.esc(c[0])}</h2>${UI.badge('Planned', 'info')}</div><p class="muted" style="margin:0;font-size:.88rem">${UI.esc(c[1])}</p></div>`).join('')}
+      </div>`;
   },
 
   mount() {
@@ -106,10 +112,9 @@ const OSLabPage = {
         <td class="num">${j.arrival}</td><td class="num">${j.burst}</td><td class="num">${j.priority}</td>
         <td class="num">${stats[j.id].wait}</td><td class="num">${stats[j.id].turnaround}</td></tr>`).join('');
       const n = this.jobs.length;
-      const avgW = this.jobs.reduce((a, j) => a + stats[j.id].wait, 0) / n;
-      const avgT = this.jobs.reduce((a, j) => a + stats[j.id].turnaround, 0) / n;
-      document.getElementById('avg').innerHTML =
-        `<div class="pill">Average waiting time<b>${avgW.toFixed(2)}</b></div><div class="pill">Average turnaround time<b>${avgT.toFixed(2)}</b></div><div class="pill">Total time<b>${end}</b></div>`;
+      document.getElementById('m-wait').textContent = (this.jobs.reduce((a, j) => a + stats[j.id].wait, 0) / n).toFixed(2);
+      document.getElementById('m-turn').textContent = (this.jobs.reduce((a, j) => a + stats[j.id].turnaround, 0) / n).toFixed(2);
+      document.getElementById('m-total').textContent = end;
     };
     document.getElementById('algo').addEventListener('change', draw);
     document.getElementById('quantum').addEventListener('input', draw);
