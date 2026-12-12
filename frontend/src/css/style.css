@@ -304,3 +304,8 @@ button.danger { color: var(--bad); }
 .note.warn { background: var(--warn-bg); color: var(--warn); }
 .note a { color: inherit; font-weight: 700; margin-left: .25rem; }
 .ledger td.num { white-space: nowrap; }
+.hero-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.hero-link { color: #fff; font-size: .78rem; font-weight: 600; text-decoration: none; background: rgba(255,255,255,.18); padding: .25rem .7rem; border-radius: 999px; }
+.hero-link:hover { background: rgba(255,255,255,.3); }
+.hero-btn { display: inline-block; background: #fff; color: #4f46e5; font-weight: 700; padding: .65rem 1.2rem; border-radius: 11px; text-decoration: none; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+.hero-btn:hover { transform: translateY(-1px); }
