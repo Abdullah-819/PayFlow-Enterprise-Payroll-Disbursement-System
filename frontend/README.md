@@ -1,9 +1,41 @@
 # Frontend (HTML / CSS / JavaScript)
 
-Dashboard that visualizes the OS concepts (scheduler Gantt chart, thread queues, locks, memory pages).
+A dashboard for the PayFlow payroll system. It has no build step and no dependencies: just static files.
 
 ## Run
 ```
 python -m http.server 5500
 ```
-Open http://localhost:5500 (backend must be running on port 8000).
+Open http://localhost:5500. The backend (port 8000) is optional for now. When it is offline, the sidebar says "offline (demo data)" and every page uses sample data.
+
+## Pages
+| Page | What it does |
+|------|--------------|
+| Dashboard | Company account balance, payroll totals, department chart, workforce status, top earners |
+| Employees | Search and filter employees, department headcount, salary bands |
+| Budget | Set the company budget once, add or deduct funds, view the ledger |
+| Payroll Run | Pipeline from Draft to Disbursed, worker pool, mutex-protected balance, activity timeline |
+| Payslips | Per-employee payslip and take-home breakdown, printable |
+| OS Lab | Scheduler (FCFS, SJF, Round Robin, Priority) with Gantt chart and metrics |
+
+## Structure
+```
+index.html          app shell: sidebar, top bar, script tags
+src/css/style.css   theme variables, bento grid, components, dark mode
+src/js/
+├── api.js          fetch helpers (apiOrMock falls back to sample data)
+├── mock.js         sample employees and the demo tax calculation
+├── budget.js       company budget store (balance + ledger)
+├── ui.js           icons and shared helpers (stat tiles, badges, avatars)
+├── router.js       hash router (#/dashboard, #/budget, ...) and sidebar
+├── app.js          startup: theme, balance chip, backend status
+└── pages/          one file per page
+```
+
+## How it works
+- **Routing:** a hash router renders each page into `#view`. Each page exposes `render()` (HTML) and an optional `mount()` (event handlers).
+- **Data:** pages call `apiOrMock('/employees', MOCK.employees)`, which uses the backend when it is reachable and sample data otherwise.
+- **Budget:** `Budget` in `budget.js` is the single source of truth for the company balance. It is stored in the browser's `localStorage`, so it is per browser. The Dashboard, top-bar balance chip and Payroll Run all read from it, and every salary paid is recorded in the ledger. It will move to a backend ledger endpoint later.
+- **Payroll Run:** a browser-side simulation of the worker pool and mutex. The real versions will be Python threads in `backend/src/sync/`, and this page will show their results.
+- **Layout:** a 12-column bento grid (`.bento`, with spans such as `c4`, `c8`, `c12` and row spans `r2`, `r3`). Tiles collapse to two columns and then one on narrow screens.
+- **Theme:** colours are CSS variables at the top of `style.css`, based on the Wisteria bloom palette, with a dark theme toggle in the top bar (the choice is remembered).
