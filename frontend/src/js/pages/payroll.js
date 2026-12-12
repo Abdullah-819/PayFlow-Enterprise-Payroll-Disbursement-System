@@ -7,6 +7,8 @@ const PayrollPage = {
     { name: 'Disbursed', icon: 'send', sub: 'Bank transfers', action: 'Disburse payments' },
   ],
   token: 0,
+  WORKERS: 3,
+  INITIAL_BALANCE: 1500000,
 
   async render() {
     const emps = await apiOrMock('/employees', MOCK.employees);
@@ -17,6 +19,9 @@ const PayrollPage = {
     this.disb = false;
     this.paidCount = 0;
     this.paidAmount = 0;
+    this.balance = this.INITIAL_BALANCE;
+    this.queue = [];
+    this.locked = false;
     const tile = (id, label, icon, tint) => `<div class="card stat"><div class="stat-icon ${tint}">${UI.icon(icon)}</div>
       <div><div class="stat-label">${label}</div><div class="stat-value" id="${id}">&mdash;</div></div></div>`;
     return `
@@ -41,6 +46,26 @@ const PayrollPage = {
         ${tile('t-ded', 'Total deductions', 'minus', 'amber')}
         ${tile('t-net', 'Net payable', 'send', 'indigo')}
         ${tile('t-paid', 'Disbursed so far', 'check', 'green')}
+      </div>
+      <div class="card pool" id="pool">
+        <div class="pool-head">
+          <h2>Worker pool <span class="muted" style="font-weight:400">&middot; ${this.WORKERS} threads processing payments in parallel</span></h2>
+          <div class="pool-meta">
+            <span class="lock-chip free" id="lock-chip">${UI.icon('lock')}<span id="lock-text">Mutex: free</span></span>
+            <span class="muted">Queue: <b id="q-count" style="color:var(--ink)">${this.rows.length}</b></span>
+          </div>
+        </div>
+        <div class="lanes">
+          ${Array.from({ length: this.WORKERS }, (_, w) => `
+            <div class="lane idle" id="ln${w}">
+              <div class="lane-top"><b>Worker ${w + 1}</b><span class="lane-task" id="lt${w}">Idle</span></div>
+              <div class="progress thin"><div class="progress-bar" id="lb${w}"></div></div>
+            </div>`).join('')}
+        </div>
+        <div class="balance">
+          <div class="overall-top"><span>Company account balance (shared resource)</span><b id="bal">${UI.money(this.INITIAL_BALANCE)}</b></div>
+          <div class="progress"><div class="progress-bar bal-bar" id="bal-bar" style="width:100%"></div></div>
+        </div>
       </div>
       <div class="split">
         <div class="card">
@@ -146,24 +171,88 @@ const PayrollPage = {
     this.log(doneMsg, 'ok');
     return true;
   },
-  async runDisbursement() {
-    this.disb = true;
-    this.log('Disbursement started', 'warn');
-    for (let i = 0; i < this.rows.length; i++) {
+  setLane(w, text, state) {
+    const l = this.$('ln' + w);
+    if (!l) return;
+    l.className = 'lane ' + state;
+    this.$('lt' + w).textContent = text;
+  },
+  setLaneBar(w, pct) { const b = this.$('lb' + w); if (b) b.style.width = pct + '%'; },
+  setLock(w) {
+    const chip = this.$('lock-chip');
+    if (!chip) return;
+    chip.className = 'lock-chip ' + (w === null ? 'free' : 'held');
+    this.$('lock-text').textContent = w === null ? 'Mutex: free' : 'Mutex: held by Worker ' + (w + 1);
+  },
+  setQueue() { const q = this.$('q-count'); if (q) q.textContent = this.queue.length; },
+
+  // One worker thread: take a job, "process" it, then enter the critical section to update the shared balance.
+  async worker(w) {
+    while (this.queue.length) {
+      const i = this.queue.shift();
+      this.setQueue();
       const r = this.rows[i];
+      this.setLane(w, r.name, 'active');
       this.setPay(i, 'Processing');
-      for (let p = 0; p <= 100; p += 10) {
-        this.setBar(i, p);
-        if (!await this.wait(70)) return false;
+      const steps = Math.round((900 + Math.random() * 900) / 60);
+      for (let s = 1; s <= steps; s++) {
+        const pct = s / steps * 100;
+        this.setBar(i, pct); this.setLaneBar(w, pct);
+        if (!await this.wait(60)) return false;
       }
+      // ---- critical section: only one worker may update the balance at a time ----
+      if (this.locked) {
+        this.setLane(w, r.name + ' - waiting for lock', 'waiting');
+        this.log(`Worker ${w + 1} blocked: balance mutex is held`, 'warn');
+        while (this.locked) { if (!await this.wait(40)) return false; }
+      }
+      this.locked = true;
+      this.setLock(w);
+      this.setLane(w, r.name + ' - updating balance', 'locked');
+      if (!await this.wait(450)) return false;
+      const before = this.balance;
+      this.balance -= r.net;
+      this.tween('bal', before, this.balance, 400);
+      this.$('bal-bar').style.width = (this.balance / this.INITIAL_BALANCE * 100) + '%';
+      this.locked = false;
+      this.setLock(null);
+      // ---- end critical section ----
       this.setPay(i, 'Paid');
       this.paidCount++; this.paidAmount += r.net;
       this.tween('t-paid', this.paidAmount - r.net, this.paidAmount, 500);
-      this.log(`Paid ${UI.money(r.net)} to ${r.name}`, 'ok');
+      this.log(`Worker ${w + 1} paid ${UI.money(r.net)} to ${r.name}`, 'ok');
       this.draw();
     }
-    this.log('All payments disbursed', 'ok');
+    this.setLane(w, 'Idle', 'idle');
+    this.setLaneBar(w, 0);
     return true;
+  },
+  async runDisbursement() {
+    this.disb = true;
+    this.queue = this.rows.map((_, i) => i);
+    this.$('pool').classList.add('live');
+    this.log(`Disbursement started: ${this.WORKERS} workers, ${this.queue.length} jobs queued`, 'warn');
+    const res = await Promise.all(Array.from({ length: this.WORKERS }, (_, w) => this.worker(w)));
+    if (res.some(r => !r)) return false;
+    this.log('All payments disbursed', 'ok');
+    this.celebrate();
+    return true;
+  },
+  celebrate() {
+    const wrap = document.createElement('div');
+    wrap.className = 'confetti-wrap';
+    const colors = ['#4f46e5', '#0ea5e9', '#059669', '#f59e0b', '#e11d48', '#7c3aed'];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement('i');
+      c.style.left = Math.random() * 100 + '%';
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = Math.random() * 0.6 + 's';
+      c.style.animationDuration = 1.8 + Math.random() * 1.4 + 's';
+      c.style.transform = 'rotate(' + Math.random() * 360 + 'deg)';
+      wrap.appendChild(c);
+    }
+    document.body.appendChild(wrap);
+    setTimeout(() => wrap.remove(), 4000);
   },
 
   async advance() {
@@ -175,7 +264,7 @@ const PayrollPage = {
     let ok = true;
     if (idx === 1) ok = await this.runCalculation();
     else if (idx === 2) ok = await this.runReview('Payroll sent to HR for review', 'HR approved the payroll');
-    else if (idx === 3) ok = await this.runReview('Finance verifying available funds', 'Finance approved the payroll');
+    else if (idx === 3) ok = await this.runReview('Finance verifying available funds', `Funds verified: ${UI.money(this.balance)} covers ${UI.money(this.rows.reduce((a, r) => a + r.net, 0))}. Finance approved`);
     else if (idx === 4) ok = await this.runDisbursement();
     if (!ok || t !== this.token) return;
     this.completed++;
