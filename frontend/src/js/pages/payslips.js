@@ -42,8 +42,8 @@ const PayslipsPage = {
       document.getElementById('slip-hero').innerHTML = `
         <div><div class="stat-label">Net take-home pay</div><div class="big">${UI.money(c.net)}</div>
         <div class="stat-sub">${takeHome}% of gross pay for ${month}</div></div>
-        <div><div class="stack"><i style="width:${takeHome}%;background:#fff"></i></div>
-        <div class="legend"><span style="--c:#fff">Take-home ${takeHome}%</span><span style="--c:rgba(255,255,255,.35)">Deducted ${(100 - takeHome).toFixed(1)}%</span></div></div>`;
+        <div><div class="stack"><i style="width:${takeHome}%;background:var(--hero-a)"></i></div>
+        <div class="legend"><span style="--c:var(--hero-a)">Take-home ${takeHome}%</span><span style="--c:var(--hero-b)">Deducted ${(100 - takeHome).toFixed(1)}%</span></div></div>`;
       const parts = [['Net pay', c.net, '#059669'], ['Income tax', c.tax, '#f59e0b'], ['Provident fund', c.pf, '#0ea5e9']];
       let acc = 0;
       const stops = parts.map(([, v, col]) => { const n = v / c.gross * 100; const s = `${col} ${acc}% ${acc + n}%`; acc += n; return s; }).join(', ');

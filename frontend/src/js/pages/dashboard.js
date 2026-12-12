@@ -17,8 +17,8 @@ const DashboardPage = {
         <div class="stat-sub">covers ${runs} payroll runs of ${UI.money(netPerRun)}</div>
       </div>
       <div>
-        <div class="stack"><i style="width:${remain}%;background:#fff"></i><i style="width:${100 - remain}%;background:#fbbf24"></i></div>
-        <div class="legend"><span style="--c:#fff">Available ${UI.money(s.balance)}</span><span style="--c:#fbbf24">Deducted ${UI.money(t.deducted)}</span><span style="--c:#38bdf8">Funded ${UI.money(t.funded)}</span></div>
+        <div class="stack"><i style="width:${remain}%;background:var(--hero-a)"></i><i style="width:${100 - remain}%;background:var(--hero-b)"></i></div>
+        <div class="legend"><span style="--c:var(--hero-a)">Available ${UI.money(s.balance)}</span><span style="--c:var(--hero-b)">Deducted ${UI.money(t.deducted)}</span><span style="--c:var(--hero-c)">Funded ${UI.money(t.funded)}</span></div>
       </div>
     </div>`;
   },
@@ -56,7 +56,7 @@ const DashboardPage = {
       ${UI.header('Dashboard', 'Overview of this month\'s payroll')}
       <div class="bento">
         ${this.balanceHero(net)}
-        ${UI.stat('Net disbursement', UI.money(net), 'send', 'rose', 'tax ' + UI.money(tax) + ' + PF ' + UI.money(pf) + ' withheld')}
+        ${UI.stat('Net disbursement', UI.money(net), 'send', 'orchid', 'tax ' + UI.money(tax) + ' + PF ' + UI.money(pf) + ' withheld')}
         ${UI.stat('Active employees', active.length, 'check', 'green', emps.length + ' total, ' + (emps.length - active.length) + ' not on payroll')}
         ${UI.stat('Gross payroll', UI.money(gross), 'money', 'sky', 'before deductions')}
         ${UI.stat('Total deductions', UI.money(sum('deductions')), 'minus', 'amber', 'tax + provident fund')}

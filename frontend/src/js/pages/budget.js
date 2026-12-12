@@ -52,8 +52,8 @@ const BudgetPage = {
             <div class="stat-sub">${runs} payroll runs of ${UI.money(netRun)} covered</div>
           </div>
           <div>
-            <div class="stack"><i style="width:${remainPct}%;background:#fff"></i><i style="width:${100 - remainPct}%;background:#fbbf24"></i></div>
-            <div class="legend"><span style="--c:#fff">Available ${remainPct.toFixed(0)}%</span><span style="--c:#fbbf24">Deducted ${(100 - remainPct).toFixed(0)}%</span></div>
+            <div class="stack"><i style="width:${remainPct}%;background:var(--hero-a)"></i><i style="width:${100 - remainPct}%;background:var(--hero-b)"></i></div>
+            <div class="legend"><span style="--c:var(--hero-a)">Available ${remainPct.toFixed(0)}%</span><span style="--c:var(--hero-b)">Deducted ${(100 - remainPct).toFixed(0)}%</span></div>
           </div>
         </div>
         ${UI.stat('Initial budget', UI.money(s.initial), 'shield', 'indigo', 'set at the start')}
