@@ -3,7 +3,10 @@
 ## Setup
 ```
 python -m venv venv
-venv\Scripts\activate
+# PowerShell:
+.\venv\Scripts\Activate.ps1
+# cmd:
+venv\Scripts\activate.bat
 pip install -r requirements.txt -r requirements-dev.txt
 copy .env.example .env
 ```
