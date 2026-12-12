@@ -7,11 +7,28 @@
   <link rel="stylesheet" href="src/css/style.css">
 </head>
 <body>
-  <header><h1>PayFlow Payroll Disbursement System</h1></header>
-  <main>
-    <p>Backend status: <strong id="status">checking...</strong></p>
-  </main>
+  <aside class="sidebar">
+    <div class="brand">PayFlow</div>
+    <nav id="nav">
+      <a href="#/dashboard">Dashboard</a>
+      <a href="#/employees">Employees</a>
+      <a href="#/payroll">Payroll Run</a>
+      <a href="#/payslips">Payslips</a>
+      <a href="#/oslab">OS Lab</a>
+    </nav>
+    <div class="status">Backend: <strong id="status">checking...</strong></div>
+  </aside>
+  <main id="view"></main>
+
   <script src="src/js/api.js"></script>
+  <script src="src/js/mock.js"></script>
+  <script src="src/js/ui.js"></script>
+  <script src="src/js/pages/dashboard.js"></script>
+  <script src="src/js/pages/employees.js"></script>
+  <script src="src/js/pages/payroll.js"></script>
+  <script src="src/js/pages/payslips.js"></script>
+  <script src="src/js/pages/oslab.js"></script>
+  <script src="src/js/router.js"></script>
   <script src="src/js/app.js"></script>
 </body>
 </html>
