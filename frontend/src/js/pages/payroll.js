@@ -8,7 +8,6 @@ const PayrollPage = {
   ],
   token: 0,
   WORKERS: 3,
-  INITIAL_BALANCE: 1500000,
 
   async render() {
     const emps = await apiOrMock('/employees', MOCK.employees);
@@ -19,11 +18,13 @@ const PayrollPage = {
     this.disb = false;
     this.paidCount = 0;
     this.paidAmount = 0;
-    this.balance = this.INITIAL_BALANCE;
+    this.startBalance = Budget.balance(); // the real company budget, not a demo number
+    this.balance = this.startBalance;
     this.queue = [];
     this.locked = false;
     return `
       ${UI.header('Payroll Run', 'Calculate, approve and disburse this month\'s salaries')}
+      ${Budget.isSet() ? '' : '<div class="note warn">' + UI.icon('info') + '<span>The company budget is not set, so salaries have nothing to be paid from.<a href="#/budget">Set the budget</a></span></div>'}
       <div class="bento">
       <div class="card pipeline-card c12">
         <div class="pl-head"><h2>Payroll pipeline</h2><span class="muted" id="pl-state"></span></div>
@@ -60,7 +61,7 @@ const PayrollPage = {
             </div>`).join('')}
         </div>
         <div class="balance">
-          <div class="overall-top"><span>Company account balance (shared resource)</span><b id="bal">${UI.money(this.INITIAL_BALANCE)}</b></div>
+          <div class="overall-top"><span>Company account balance (shared resource)</span><b id="bal">${UI.money(this.startBalance)}</b></div>
           <div class="progress"><div class="progress-bar bal-bar" id="bal-bar" style="width:100%"></div></div>
         </div>
       </div>
@@ -138,8 +139,9 @@ const PayrollPage = {
     this.$('ov-bar').classList.toggle('busy', this.busy);
     const finished = this.completed >= 5;
     const btn = this.$('adv');
-    btn.disabled = this.busy || finished;
-    btn.innerHTML = this.busy ? '<span class="btn-spin"></span>Working...' : finished ? 'Run complete' : this.stages[this.completed].action;
+    const noBudget = !Budget.isSet();
+    btn.disabled = this.busy || finished || noBudget;
+    btn.innerHTML = this.busy ? '<span class="btn-spin"></span>Working...' : finished ? 'Run complete' : noBudget ? 'Set budget first' : this.stages[this.completed].action;
     this.$('pl-state').textContent = this.busy ? 'Processing: ' + this.stages[this.completed].name
       : finished ? 'All payments disbursed' : 'Next step: ' + this.stages[this.completed].name;
   },
@@ -207,9 +209,10 @@ const PayrollPage = {
       this.setLane(w, r.name + ' - updating balance', 'locked');
       if (!await this.wait(450)) return false;
       const before = this.balance;
-      this.balance -= r.net;
+      Budget.pay(r.name, r.net); // real deduction: recorded in the Budget ledger and shown on the Dashboard
+      this.balance = Budget.balance();
       this.tween('bal', before, this.balance, 400);
-      this.$('bal-bar').style.width = (this.balance / this.INITIAL_BALANCE * 100) + '%';
+      this.$('bal-bar').style.width = (this.startBalance ? Math.max(0, this.balance / this.startBalance * 100) : 0) + '%';
       this.locked = false;
       this.setLock(null);
       // ---- end critical section ----
@@ -221,6 +224,19 @@ const PayrollPage = {
     }
     this.setLane(w, 'Idle', 'idle');
     this.setLaneBar(w, 0);
+    return true;
+  },
+  // Finance approval checks the real budget. Returns null when the run must stop for lack of funds.
+  async runFinance() {
+    this.log('Finance verifying available funds');
+    if (!await this.wait(1500)) return false;
+    const need = this.rows.reduce((a, r) => a + r.net, 0);
+    const have = Budget.balance();
+    if (have < need) {
+      this.log(`Insufficient funds: balance ${UI.money(have)} is below the ${UI.money(need)} payroll. Add funds in Budget.`, 'warn');
+      return null;
+    }
+    this.log(`Funds verified: ${UI.money(have)} covers ${UI.money(need)}. Finance approved`, 'ok');
     return true;
   },
   async runDisbursement() {
@@ -260,9 +276,16 @@ const PayrollPage = {
     let ok = true;
     if (idx === 1) ok = await this.runCalculation();
     else if (idx === 2) ok = await this.runReview('Payroll sent to HR for review', 'HR approved the payroll');
-    else if (idx === 3) ok = await this.runReview('Finance verifying available funds', `Funds verified: ${UI.money(this.balance)} covers ${UI.money(this.rows.reduce((a, r) => a + r.net, 0))}. Finance approved`);
+    else if (idx === 3) ok = await this.runFinance();
     else if (idx === 4) ok = await this.runDisbursement();
-    if (!ok || t !== this.token) return;
+    if (t !== this.token) return;
+    if (ok === null) { // blocked (e.g. insufficient funds): stay on this step so it can be retried
+      this.busy = false;
+      this.draw();
+      this.$('run-msg').textContent = 'Blocked: not enough budget. Add funds, then start a new run.';
+      return;
+    }
+    if (!ok) return;
     this.completed++;
     this.busy = false;
     this.draw();
