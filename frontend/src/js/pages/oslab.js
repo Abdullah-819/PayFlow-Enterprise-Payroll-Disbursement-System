@@ -8,7 +8,7 @@ const OSLabPage = {
     { id: 'P4', name: 'Executive salaries', arrival: 3, burst: 2, priority: 0 },
     { id: 'P5', name: 'Bonus payments', arrival: 4, burst: 4, priority: 2 },
   ],
-  colors: ['#2f7dd1', '#2e9e5b', '#d98b1f', '#8e5bd1', '#c8453b'],
+  colors: ['#9400D3', '#5b5bd6', '#C040DE', '#8a5a9e', '#d9489f'],
 
   // Returns { timeline: [{id,start,end}], stats: {id:{wait,turnaround}} }
   simulate(algo, quantum) {

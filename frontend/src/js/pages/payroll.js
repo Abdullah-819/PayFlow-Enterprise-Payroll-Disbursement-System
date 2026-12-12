@@ -253,7 +253,7 @@ const PayrollPage = {
   celebrate() {
     const wrap = document.createElement('div');
     wrap.className = 'confetti-wrap';
-    const colors = ['#4f46e5', '#0ea5e9', '#059669', '#f59e0b', '#e11d48', '#7c3aed'];
+    const colors = ['#9400D3', '#ED80E9', '#D3D3FF', '#D8BFD8', '#C040DE', '#6a1fc2'];
     for (let i = 0; i < 70; i++) {
       const c = document.createElement('i');
       c.style.left = Math.random() * 100 + '%';

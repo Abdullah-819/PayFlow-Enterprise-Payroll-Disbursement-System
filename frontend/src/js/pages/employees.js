@@ -14,7 +14,7 @@ const EmployeesPage = {
         <div class="bar-track"><div class="bar-fill" style="width:${n / maxC * 100}%"></div></div><span class="v">${n}</span></div>`).join('');
 
     const bands = [['Below 100k', e => e.basic < 100000], ['100k - 150k', e => e.basic >= 100000 && e.basic < 150000], ['150k and above', e => e.basic >= 150000]];
-    const bandColors = ['#0ea5e9', '#4f46e5', '#7c3aed'];
+    const bandColors = ['#a5a5f5', '#9400D3', '#ED80E9'];
     const bandRows = bands.map(([label, fn], i) => {
       const n = emps.filter(fn).length;
       return `<div class="bar-row" style="grid-template-columns:105px 1fr 30px"><span>${label}</span>
