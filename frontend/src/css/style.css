@@ -266,3 +266,11 @@ tr.flash td { animation: flash 1.1s; }
 @media (max-width: 1180px) { .c3, .c4 { grid-column: span 6; } .c5, .c6, .c7, .c8 { grid-column: span 12; } .r2, .r3 { grid-row: auto; } }
 @media (max-width: 640px) { .c3, .c4 { grid-column: span 12; } .hero .big { font-size: 2.1rem; } }
 .tile-flex > .bars { flex: 1; justify-content: space-evenly; }
+
+/* Payroll bento tweaks */
+.pipeline-card.c12 { margin: 0; }
+.tl-tile { position: relative; min-height: 300px; }
+.tl-tile .timeline { position: absolute; left: 1.5rem; right: 1rem; top: 3.7rem; bottom: 1.2rem; max-height: none; }
+.pool .lanes { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.pool .lane-top { flex-direction: column; align-items: flex-start; gap: .15rem; }
+.pool .lane-task { text-align: left; max-width: 100%; }

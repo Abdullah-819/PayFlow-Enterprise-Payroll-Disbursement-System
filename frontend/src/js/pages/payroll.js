@@ -22,11 +22,10 @@ const PayrollPage = {
     this.balance = this.INITIAL_BALANCE;
     this.queue = [];
     this.locked = false;
-    const tile = (id, label, icon, tint) => `<div class="card stat"><div class="stat-icon ${tint}">${UI.icon(icon)}</div>
-      <div><div class="stat-label">${label}</div><div class="stat-value" id="${id}">&mdash;</div></div></div>`;
     return `
       ${UI.header('Payroll Run', 'Calculate, approve and disburse this month\'s salaries')}
-      <div class="card pipeline-card">
+      <div class="bento">
+      <div class="card pipeline-card c12">
         <div class="pl-head"><h2>Payroll pipeline</h2><span class="muted" id="pl-state"></span></div>
         <div class="pipeline">
           <div class="pl-track"><div class="pl-fill" id="pl-fill"></div></div>
@@ -41,13 +40,11 @@ const PayrollPage = {
           <div class="progress"><div class="progress-bar" id="ov-bar"></div></div>
         </div>
       </div>
-      <div class="grid">
-        ${tile('t-gross', 'Gross payroll', 'money', 'sky')}
-        ${tile('t-ded', 'Total deductions', 'minus', 'amber')}
-        ${tile('t-net', 'Net payable', 'send', 'indigo')}
-        ${tile('t-paid', 'Disbursed so far', 'check', 'green')}
-      </div>
-      <div class="card pool" id="pool">
+      ${UI.stat('Gross payroll', '\u2014', 'money', 'sky', 'before deductions', 'c3', 't-gross')}
+      ${UI.stat('Total deductions', '\u2014', 'minus', 'amber', 'tax + provident fund', 'c3', 't-ded')}
+      ${UI.stat('Net payable', '\u2014', 'send', 'indigo', 'to be disbursed', 'c3', 't-net')}
+      ${UI.stat('Disbursed so far', '\u2014', 'check', 'green', 'paid by the worker pool', 'c3', 't-paid')}
+      <div class="card pool c8" id="pool">
         <div class="pool-head">
           <h2>Worker pool <span class="muted" style="font-weight:400">&middot; ${this.WORKERS} threads processing payments in parallel</span></h2>
           <div class="pool-meta">
@@ -67,8 +64,8 @@ const PayrollPage = {
           <div class="progress"><div class="progress-bar bal-bar" id="bal-bar" style="width:100%"></div></div>
         </div>
       </div>
-      <div class="split">
-        <div class="card">
+      <div class="card tl-tile c4 r2"><div class="tile-title"><h2>Activity timeline</h2></div><div class="timeline" id="timeline"></div></div>
+        <div class="card c8">
           <div class="run-actions">
             <button id="adv"></button>
             <button id="reset" class="secondary">${UI.icon('reset').replace('<svg', '<svg width="15" height="15" style="vertical-align:-2px;margin-right:.35rem;stroke:currentColor"')}New run</button>
@@ -83,7 +80,6 @@ const PayrollPage = {
             </tbody>
           </table></div>
         </div>
-        <div class="card"><h2>Activity timeline</h2><div class="timeline" id="timeline"></div></div>
       </div>`;
   },
 
