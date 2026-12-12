@@ -1,6 +1,6 @@
 # PayFlow Enterprise Payroll Disbursement System
 
-Enterprise payroll disbursement system.
+PayFlow is an Operating Systems semester project that simulates an enterprise payroll disbursement system. It handles employee management, salary calculation, tax and deductions, payslip generation, and bulk payment processing. The system uses payroll as a real-world scenario to demonstrate core OS concepts such as CPU scheduling, process synchronization, deadlock handling, memory management, and file system operations. It is built with a separate backend and frontend.
 
 ## Structure
 - `backend/` - API, business logic, database
