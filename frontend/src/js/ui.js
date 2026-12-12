@@ -39,9 +39,11 @@ const UI = {
     const map = { Active: 'ok', 'On Leave': 'warn', Terminated: 'bad', Paid: 'ok', Pending: 'warn', Failed: 'bad', Processing: 'info' };
     return UI.badge(s, map[s] || 'info');
   },
-  stat(label, value, icon, tint) {
-    return `<div class="card stat"><div class="stat-icon ${tint || 'indigo'}">${UI.icon(icon || 'money')}</div>
-      <div><div class="stat-label">${UI.esc(label)}</div><div class="stat-value">${UI.esc(value)}</div></div></div>`;
+  // Bento stat tile. span = grid width class (c3, c4, ...). id lets a page update the value later.
+  stat(label, value, icon, tint, sub = '', span = 'c3', id = '') {
+    return `<div class="card stat-tile ${span}"><div class="st-top"><span class="stat-label">${UI.esc(label)}</span>
+      <div class="stat-icon ${tint || 'indigo'}">${UI.icon(icon || 'money')}</div></div>
+      <div><div class="stat-value" ${id ? `id="${id}"` : ''}>${UI.esc(value)}</div>${sub ? `<div class="stat-sub">${UI.esc(sub)}</div>` : ''}</div></div>`;
   },
   avatar(name) {
     const palette = ['#4f46e5', '#0ea5e9', '#059669', '#d97706', '#e11d48', '#7c3aed', '#0891b2'];
