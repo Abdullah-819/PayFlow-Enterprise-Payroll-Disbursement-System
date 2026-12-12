@@ -66,8 +66,8 @@ const OSLabPage = {
       ['IPC', 'Message queue between the calculation and disbursement modules'],
     ];
     return `
-      <h1>OS Lab</h1>
-      <div class="note">Scheduler preview runs in the browser with sample jobs. It will be wired to the backend scheduler module.</div>
+      ${UI.header('OS Lab', 'Operating system concepts applied to payroll processing')}
+      ${UI.note('Scheduler preview runs in the browser with sample jobs. It will be wired to the backend scheduler module.')}
       <div class="card">
         <h2>CPU Scheduling: payroll jobs</h2>
         <div class="toolbar">
@@ -79,15 +79,15 @@ const OSLabPage = {
         </div>
         <div class="gantt" id="gantt"></div>
         <div class="gantt-axis" id="axis"></div>
-        <table style="margin-top:1rem">
+        <div class="table-wrap"><table style="margin-top:1.25rem">
           <thead><tr><th>Job</th><th>Name</th><th class="num">Arrival</th><th class="num">Burst</th><th class="num">Priority</th><th class="num">Waiting</th><th class="num">Turnaround</th></tr></thead>
           <tbody id="sched-body"></tbody>
-        </table>
-        <p id="avg" class="muted"></p>
+        </table></div>
+        <div class="avg-row" id="avg"></div>
       </div>
-      <div class="card"><h2>Coming next</h2><table><tbody>
-        ${concepts.map(c => `<tr><td><strong>${UI.esc(c[0])}</strong></td><td class="muted">${UI.esc(c[1])}</td><td>${UI.badge('Planned', 'info')}</td></tr>`).join('')}
-      </tbody></table></div>`;
+      <div class="card"><h2>Coming next</h2><div class="planned">
+        ${concepts.map(c => `<div class="item"><b>${UI.esc(c[0])}</b><p>${UI.esc(c[1])}</p>${UI.badge('Planned', 'info')}</div>`).join('')}
+      </div></div>`;
   },
 
   mount() {
@@ -102,13 +102,14 @@ const OSLabPage = {
       document.getElementById('axis').innerHTML = timeline.map(s =>
         `<span style="flex:${s.end - s.start}">${s.start}</span>`).join('') + `<span>${end}</span>`;
       document.getElementById('sched-body').innerHTML = this.jobs.map(j => `
-        <tr><td><span class="badge" style="background:${colorOf(j.id)};color:#fff">${j.id}</span></td><td>${UI.esc(j.name)}</td>
+        <tr><td><span class="chip" style="background:${colorOf(j.id)}">${j.id}</span></td><td>${UI.esc(j.name)}</td>
         <td class="num">${j.arrival}</td><td class="num">${j.burst}</td><td class="num">${j.priority}</td>
         <td class="num">${stats[j.id].wait}</td><td class="num">${stats[j.id].turnaround}</td></tr>`).join('');
       const n = this.jobs.length;
       const avgW = this.jobs.reduce((a, j) => a + stats[j.id].wait, 0) / n;
       const avgT = this.jobs.reduce((a, j) => a + stats[j.id].turnaround, 0) / n;
-      document.getElementById('avg').textContent = `Average waiting time: ${avgW.toFixed(2)}  |  Average turnaround time: ${avgT.toFixed(2)}`;
+      document.getElementById('avg').innerHTML =
+        `<div class="pill">Average waiting time<b>${avgW.toFixed(2)}</b></div><div class="pill">Average turnaround time<b>${avgT.toFixed(2)}</b></div><div class="pill">Total time<b>${end}</b></div>`;
     };
     document.getElementById('algo').addEventListener('change', draw);
     document.getElementById('quantum').addEventListener('input', draw);

@@ -1,9 +1,30 @@
+const ICONS = {
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  employees: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  payroll: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+  payslips: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  oslab: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+  money: '<path d="M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9.2 9.5 12 10.5s5 1.9 5 4-2.2 3-5 3-5-1.1-5-3"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  minus: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+};
+
 const UI = {
+  icon(name) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
+  },
   esc(v) {
     return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   },
   money(n) {
     return 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 0 });
+  },
+  header(title, subtitle) {
+    return `<div class="page-head"><h1>${UI.esc(title)}</h1>${subtitle ? `<p>${UI.esc(subtitle)}</p>` : ''}</div>`;
   },
   badge(text, kind) {
     return `<span class="badge ${kind}">${UI.esc(text)}</span>`;
@@ -12,7 +33,17 @@ const UI = {
     const map = { Active: 'ok', 'On Leave': 'warn', Terminated: 'bad', Paid: 'ok', Pending: 'warn', Failed: 'bad', Processing: 'info' };
     return UI.badge(s, map[s] || 'info');
   },
-  stat(label, value) {
-    return `<div class="card"><div class="stat-label">${UI.esc(label)}</div><div class="stat-value">${UI.esc(value)}</div></div>`;
+  stat(label, value, icon, tint) {
+    return `<div class="card stat"><div class="stat-icon ${tint || 'indigo'}">${UI.icon(icon || 'money')}</div>
+      <div><div class="stat-label">${UI.esc(label)}</div><div class="stat-value">${UI.esc(value)}</div></div></div>`;
+  },
+  avatar(name) {
+    const palette = ['#4f46e5', '#0ea5e9', '#059669', '#d97706', '#e11d48', '#7c3aed', '#0891b2'];
+    const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % palette.length;
+    const initials = name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    return `<span class="av" style="background:${palette[hue]}">${UI.esc(initials)}</span>`;
+  },
+  note(text) {
+    return `<div class="note">${UI.icon('info')}<span>${UI.esc(text)}</span></div>`;
   },
 };

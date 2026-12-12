@@ -7,26 +7,26 @@ const PayrollPage = {
     this.rows = emps.filter(e => e.status === 'Active').map(e => ({ ...e, ...calcPayroll(e), pay: 'Pending' }));
     this.stage = 0;
     return `
-      <h1>Payroll Run</h1>
-      <div class="note">Demo workflow with mock data. Disbursement will be driven by the backend scheduler and thread pool.</div>
+      ${UI.header('Payroll Run', 'Calculate, approve and disburse this month\'s salaries')}
+      ${UI.note('Demo workflow with sample data. Disbursement will be driven by the backend scheduler and thread pool.')}
       <div class="steps" id="steps"></div>
-      <div class="toolbar"><button id="next-stage"></button><span class="muted" id="run-msg"></span></div>
-      <div class="card"><table>
+      <div class="card"><div class="toolbar"><button id="next-stage"></button><span class="muted" id="run-msg"></span></div>
+      <div class="table-wrap"><table>
         <thead><tr><th>Employee</th><th class="num">Gross</th><th class="num">Tax</th><th class="num">PF</th><th class="num">Net</th><th>Payment</th></tr></thead>
         <tbody id="run-body"></tbody>
-      </table></div>`;
+      </table></div></div>`;
   },
   mount() {
     const draw = () => {
       document.getElementById('steps').innerHTML = this.stages.map((s, i) =>
-        `<span class="step ${i < this.stage ? 'done' : i === this.stage ? 'current' : ''}">${UI.esc(s)}</span>`).join('');
+        `<div class="step ${i < this.stage ? 'done' : i === this.stage ? 'current' : ''}" data-n="${i + 1}">${UI.esc(s)}</div>`).join('');
       const last = this.stage === this.stages.length - 1;
       const btn = document.getElementById('next-stage');
       btn.textContent = last ? 'Run complete' : 'Advance to ' + this.stages[this.stage + 1];
       btn.disabled = last;
       const calculated = this.stage >= 1;
       document.getElementById('run-body').innerHTML = this.rows.map(r => `
-        <tr><td>${UI.esc(r.name)}</td>
+        <tr><td><div class="person">${UI.avatar(r.name)}${UI.esc(r.name)}</div></td>
         <td class="num">${calculated ? UI.money(r.gross) : '-'}</td>
         <td class="num">${calculated ? UI.money(r.tax) : '-'}</td>
         <td class="num">${calculated ? UI.money(r.pf) : '-'}</td>

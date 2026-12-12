@@ -7,19 +7,19 @@ const DashboardPage = {
     const byDept = {};
     active.forEach(e => { byDept[e.department] = (byDept[e.department] || 0) + calcPayroll(e).net; });
     const max = Math.max(...Object.values(byDept), 1);
-    const bars = Object.entries(byDept).map(([d, v]) => `
-      <tr><td>${UI.esc(d)}</td>
-      <td style="width:60%"><div style="background:var(--accent);height:14px;border-radius:4px;width:${(v / max * 100).toFixed(0)}%"></div></td>
-      <td class="num">${UI.money(v)}</td></tr>`).join('');
+    const bars = Object.entries(byDept).sort((a, b) => b[1] - a[1]).map(([d, v]) => `
+      <div class="bar-row"><span>${UI.esc(d)}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(v / max * 100).toFixed(0)}%"></div></div>
+        <span class="v">${UI.money(v)}</span></div>`).join('');
     return `
-      <h1>Dashboard</h1>
+      ${UI.header('Dashboard', 'Overview of this month\'s payroll')}
       <div class="grid">
-        ${UI.stat('Total employees', emps.length)}
-        ${UI.stat('Active employees', active.length)}
-        ${UI.stat('Gross payroll', UI.money(sum('gross')))}
-        ${UI.stat('Total deductions', UI.money(sum('deductions')))}
-        ${UI.stat('Net disbursement', UI.money(sum('net')))}
+        ${UI.stat('Total employees', emps.length, 'employees', 'indigo')}
+        ${UI.stat('Active employees', active.length, 'check', 'green')}
+        ${UI.stat('Gross payroll', UI.money(sum('gross')), 'money', 'sky')}
+        ${UI.stat('Total deductions', UI.money(sum('deductions')), 'minus', 'amber')}
+        ${UI.stat('Net disbursement', UI.money(sum('net')), 'send', 'rose')}
       </div>
-      <div class="card"><h2>Net payroll by department</h2><table><tbody>${bars}</tbody></table></div>`;
+      <div class="card"><h2>Net payroll by department</h2><div class="bars">${bars}</div></div>`;
   },
 };

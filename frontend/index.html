@@ -8,17 +8,24 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand">PayFlow</div>
-    <nav id="nav">
-      <a href="#/dashboard">Dashboard</a>
-      <a href="#/employees">Employees</a>
-      <a href="#/payroll">Payroll Run</a>
-      <a href="#/payslips">Payslips</a>
-      <a href="#/oslab">OS Lab</a>
-    </nav>
-    <div class="status">Backend: <strong id="status">checking...</strong></div>
+    <div class="brand">
+      <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9.2 9.5 12 10.5s5 1.9 5 4-2.2 3-5 3-5-1.1-5-3"/></svg></div>
+      <div><div class="brand-name">PayFlow</div><div class="brand-sub">Payroll System</div></div>
+    </div>
+    <div class="nav-label">Menu</div>
+    <nav id="nav"></nav>
+    <div class="sidebar-foot">
+      <div class="status" id="status-box"><span class="dot"></span><span>Backend: <strong id="status">checking...</strong></span></div>
+      <div class="user"><div class="av" style="background:linear-gradient(135deg,#4f46e5,#7c3aed)">AR</div><div><b>Abdullah Rana</b><small>Administrator</small></div></div>
+    </div>
   </aside>
-  <main id="view"></main>
+  <div class="content">
+    <header class="topbar">
+      <span class="date" id="today"></span>
+      <button class="icon-btn secondary" id="theme-btn" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
+    </header>
+    <main id="view"></main>
+  </div>
 
   <script src="src/js/api.js"></script>
   <script src="src/js/mock.js"></script>

@@ -6,6 +6,19 @@ const routes = {
   '/oslab': OSLabPage,
 };
 
+const NAV = [
+  ['/dashboard', 'Dashboard', 'dashboard'],
+  ['/employees', 'Employees', 'employees'],
+  ['/payroll', 'Payroll Run', 'payroll'],
+  ['/payslips', 'Payslips', 'payslips'],
+  ['/oslab', 'OS Lab', 'oslab'],
+];
+
+function buildNav() {
+  document.getElementById('nav').innerHTML = NAV.map(([href, label, icon]) =>
+    `<a href="#${href}">${UI.icon(icon)}<span>${label}</span></a>`).join('');
+}
+
 async function renderRoute() {
   const path = location.hash.slice(1) || '/dashboard';
   const page = routes[path] || routes['/dashboard'];
@@ -14,7 +27,9 @@ async function renderRoute() {
   const view = document.getElementById('view');
   view.innerHTML = '<p class="muted">Loading...</p>';
   view.innerHTML = await page.render();
+  view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   if (page.mount) page.mount(view);
+  window.scrollTo(0, 0);
 }
 
 window.addEventListener('hashchange', renderRoute);
