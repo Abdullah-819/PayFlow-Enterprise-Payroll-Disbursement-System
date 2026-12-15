@@ -35,7 +35,7 @@ Open http://localhost:5500
 | Backend scheduler: FCFS, SJF, Priority, SRTF, preemptive Priority, Round Robin, with API and tests | Done |
 | Backend OS modules: sync, deadlock, memory, filesystem, IPC | Planned |
 
-The frontend uses mock data and a browser-side simulation until it is wired to the backend endpoints (the OS Lab scheduler preview is the next page to switch over). Each page tries the real API first and falls back to the mock data.
+The frontend uses mock data and a browser-side simulation until it is wired to the backend endpoints (the OS Lab scheduler is already wired to the backend). Each page tries the real API first and falls back to the mock data.
 
 ## Frontend Features
 - **Dashboard:** live company account balance, payroll totals, department chart, workforce status and top earners.
@@ -43,7 +43,7 @@ The frontend uses mock data and a browser-side simulation until it is wired to t
 - **Budget:** set the company budget once, then add or deduct funds. Every movement is recorded in a ledger.
 - **Payroll Run:** animated pipeline (Draft, Calculated, HR Review, Finance Approval, Disbursed), a worker pool paying employees in parallel, a mutex around the shared balance, an insufficient-funds check, and a live activity timeline. Salaries are deducted from the company budget.
 - **Payslips:** per-employee payslip with earnings, deductions and a take-home breakdown. Printable.
-- **OS Lab:** CPU scheduling (FCFS, SJF, Round Robin, Priority) with a Gantt chart and waiting and turnaround times.
+- **OS Lab:** CPU scheduling from the Python backend (FCFS, SJF, Priority, SRTF, preemptive Priority, Round Robin) with a Gantt chart, waiting, turnaround and response times, and an all-algorithm comparison. Falls back to a browser copy when the backend is offline.
 
 ## Structure
 - `backend/` - API, business logic, database (Python / FastAPI)
