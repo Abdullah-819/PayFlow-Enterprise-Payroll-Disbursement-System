@@ -32,9 +32,10 @@ Open http://localhost:5500
 | Budget: one-time company budget, funds adjustments, ledger, salary deductions | Done (stored in browser `localStorage`) |
 | Payroll Run: pipeline, worker pool, mutex-protected balance, funds check | Done (browser demo) |
 | Backend: database models, auth, payroll calculation, APIs | Planned |
-| Backend OS modules (scheduler, sync, deadlock, memory, filesystem, IPC) | Planned |
+| Backend scheduler: FCFS, SJF, Priority, SRTF, preemptive Priority, Round Robin, with API and tests | Done |
+| Backend OS modules: sync, deadlock, memory, filesystem, IPC | Planned |
 
-The frontend uses mock data and a browser-side simulation until the backend endpoints exist. Each page tries the real API first and falls back to the mock data.
+The frontend uses mock data and a browser-side simulation until it is wired to the backend endpoints (the OS Lab scheduler preview is the next page to switch over). Each page tries the real API first and falls back to the mock data.
 
 ## Frontend Features
 - **Dashboard:** live company account balance, payroll totals, department chart, workforce status and top earners.
