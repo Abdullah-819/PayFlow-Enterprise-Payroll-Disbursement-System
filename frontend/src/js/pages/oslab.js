@@ -1,5 +1,6 @@
-// OS Lab: visualizes OS concepts. The scheduler below runs in the browser as a
-// preview; it will be replaced by results from the backend scheduler module.
+// OS Lab: visualizes OS concepts.
+// The CPU scheduler runs on the Python backend (/api/scheduler/*) when it is online.
+// When the backend is offline, the browser-side simulation below is used as a fallback.
 const OSLabPage = {
   jobs: [
     { id: 'P1', name: 'Engineering batch', arrival: 0, burst: 6, priority: 3 },
@@ -9,6 +10,10 @@ const OSLabPage = {
     { id: 'P5', name: 'Bonus payments', arrival: 4, burst: 4, priority: 2 },
   ],
   colors: ['#9400D3', '#5b5bd6', '#C040DE', '#8a5a9e', '#d9489f'],
+  mode: 'browser', // 'backend' once the Python scheduler answers
+  algos: [],
+  seq: 0, // guards against out-of-order responses
+  BROWSER_ALGOS: [['FCFS', 'First Come First Served'], ['SJF', 'Shortest Job First'], ['RR', 'Round Robin'], ['PRIORITY', 'Priority (non-preemptive)']],
 
   // Returns { timeline: [{id,start,end}], stats: {id:{wait,turnaround}} }
   simulate(algo, quantum) {
@@ -57,6 +62,31 @@ const OSLabPage = {
     return { timeline, stats, end: t };
   },
 
+  // Browser fallback, normalised to the same shape the backend returns.
+  browserRun(algo, quantum) {
+    const { timeline, stats, end } = this.simulate(algo, quantum);
+    const tl = timeline.map(s => ({ job_id: s.id, start: s.start, end: s.end }));
+    const first = {};
+    tl.forEach(s => { if (!(s.job_id in first)) first[s.job_id] = s.start; });
+    const jobs = this.jobs.map(j => ({
+      job_id: j.id, name: j.name, arrival: j.arrival, burst: j.burst, priority: j.priority,
+      waiting: stats[j.id].wait, turnaround: stats[j.id].turnaround, response: first[j.id] - j.arrival,
+    }));
+    const n = jobs.length;
+    const avg = k => +(jobs.reduce((a, j) => a + j[k], 0) / n).toFixed(2);
+    const busy = tl.reduce((a, s) => a + s.end - s.start, 0);
+    let switches = 0;
+    for (let i = 1; i < tl.length; i++) if (tl[i].job_id !== tl[i - 1].job_id) switches++;
+    return {
+      algorithm: algo, timeline: tl, jobs, avg_waiting: avg('waiting'), avg_turnaround: avg('turnaround'), avg_response: avg('response'),
+      total_time: end, cpu_utilization: +(busy / end * 100).toFixed(2), throughput: +(n / end).toFixed(2), context_switches: switches,
+    };
+  },
+
+  payload(extra) {
+    return { ...extra, jobs: this.jobs.map(({ id, name, arrival, burst, priority }) => ({ id, name, arrival, burst, priority })) };
+  },
+
   async render() {
     const concepts = [
       ['Synchronization', 'Mutex-protected company balance, race-condition demo, producer-consumer, readers-writers', 'c4'],
@@ -67,57 +97,140 @@ const OSLabPage = {
     ];
     return `
       ${UI.header('OS Lab', 'Operating system concepts applied to payroll processing')}
-      ${UI.note('Scheduler preview runs in the browser with sample jobs. It will be wired to the backend scheduler module.')}
       <div class="bento">
         <div class="card c12">
-          <div class="tile-title"><h2>CPU Scheduling: payroll jobs</h2>
+          <div class="tile-title"><h2>CPU Scheduling: payroll jobs <span id="src-badge" class="badge info plain" style="margin-left:.5rem">checking backend...</span></h2>
             <div class="toolbar" style="margin:0">
-              <select id="algo">
-                <option value="FCFS">FCFS</option><option value="SJF">SJF (non-preemptive)</option>
-                <option value="RR">Round Robin</option><option value="PRIORITY">Priority (lower = higher)</option>
-              </select>
-              <label class="muted" id="q-wrap" style="display:none">Quantum <input id="quantum" type="number" min="1" value="2" style="width:70px"></label>
+              <select id="algo"></select>
+              <label class="muted">Quantum <input id="quantum" type="number" min="1" value="2" style="width:70px"></label>
             </div>
           </div>
           <div class="gantt" id="gantt"></div>
           <div class="gantt-axis" id="axis"></div>
+          <div class="avg-row" id="pills"></div>
         </div>
         <div class="card c8 r3">
           <div class="tile-title"><h2>Jobs</h2></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Job</th><th>Name</th><th class="num">Arrival</th><th class="num">Burst</th><th class="num">Priority</th><th class="num">Waiting</th><th class="num">Turnaround</th></tr></thead>
+            <thead><tr><th>Job</th><th>Name</th><th class="num">Arrival</th><th class="num">Burst</th><th class="num">Priority</th><th class="num">Waiting</th><th class="num">Turnaround</th><th class="num">Response</th></tr></thead>
             <tbody id="sched-body"></tbody>
           </table></div>
         </div>
         ${UI.stat('Average waiting time', '-', 'clock', 'amber', 'time units a job waits in the ready queue', 'c4', 'm-wait')}
         ${UI.stat('Average turnaround time', '-', 'send', 'indigo', 'arrival to completion', 'c4', 'm-turn')}
         ${UI.stat('Total time', '-', 'oslab', 'green', 'until the last job finishes', 'c4', 'm-total')}
+        <div class="card c12">
+          <div class="tile-title"><h2>Compare all algorithms</h2><span class="muted" style="font-size:.85rem">lowest value in each column is marked</span></div>
+          <p class="muted" id="cmp-note" style="margin:0;display:none">Start the Python backend to compare every algorithm side by side.</p>
+          <div class="table-wrap" id="cmp-wrap"><table>
+            <thead><tr><th>Algorithm</th><th class="num">Avg waiting</th><th class="num">Avg turnaround</th><th class="num">Avg response</th><th class="num">CPU utilisation</th><th class="num">Context switches</th></tr></thead>
+            <tbody id="cmp-body"></tbody>
+          </table></div>
+        </div>
         ${concepts.map(c => `<div class="card planned-tile ${c[2]}"><div class="tile-title" style="margin-bottom:.5rem"><h2>${UI.esc(c[0])}</h2>${UI.badge('Planned', 'info')}</div><p class="muted" style="margin:0;font-size:.88rem">${UI.esc(c[1])}</p></div>`).join('')}
       </div>`;
   },
 
-  mount() {
-    const draw = () => {
-      const algo = document.getElementById('algo').value;
-      document.getElementById('q-wrap').style.display = algo === 'RR' ? '' : 'none';
-      const quantum = Math.max(1, Number(document.getElementById('quantum').value) || 1);
-      const { timeline, stats, end } = this.simulate(algo, quantum);
-      const colorOf = id => this.colors[this.jobs.findIndex(j => j.id === id) % this.colors.length];
-      document.getElementById('gantt').innerHTML = timeline.map(s =>
-        `<div class="seg" style="flex:${s.end - s.start};background:${colorOf(s.id)}" title="${s.id}: ${s.start}-${s.end}">${s.id}</div>`).join('');
-      document.getElementById('axis').innerHTML = timeline.map(s =>
-        `<span style="flex:${s.end - s.start}">${s.start}</span>`).join('') + `<span>${end}</span>`;
-      document.getElementById('sched-body').innerHTML = this.jobs.map(j => `
-        <tr><td><span class="chip" style="background:${colorOf(j.id)}">${j.id}</span></td><td>${UI.esc(j.name)}</td>
-        <td class="num">${j.arrival}</td><td class="num">${j.burst}</td><td class="num">${j.priority}</td>
-        <td class="num">${stats[j.id].wait}</td><td class="num">${stats[j.id].turnaround}</td></tr>`).join('');
-      const n = this.jobs.length;
-      document.getElementById('m-wait').textContent = (this.jobs.reduce((a, j) => a + stats[j.id].wait, 0) / n).toFixed(2);
-      document.getElementById('m-turn').textContent = (this.jobs.reduce((a, j) => a + stats[j.id].turnaround, 0) / n).toFixed(2);
-      document.getElementById('m-total').textContent = end;
-    };
-    document.getElementById('algo').addEventListener('change', draw);
-    document.getElementById('quantum').addEventListener('input', draw);
-    draw();
+  fillSelect() {
+    const sel = document.getElementById('algo');
+    const keep = sel.value;
+    sel.innerHTML = this.algos.map(a => `<option value="${a.key}">${UI.esc(a.key)} - ${UI.esc(a.name)}</option>`).join('');
+    sel.value = this.algos.some(a => a.key === keep) ? keep : this.algos[0].key;
+  },
+  setBadge() {
+    const b = document.getElementById('src-badge');
+    if (!b) return;
+    const online = this.mode === 'backend';
+    b.className = 'badge plain ' + (online ? 'ok' : 'warn');
+    b.textContent = online ? 'Python backend' : 'Browser preview (backend offline)';
+  },
+  switchToBrowser() {
+    this.mode = 'browser';
+    this.algos = this.BROWSER_ALGOS.map(([key, name]) => ({ key, name }));
+    this.fillSelect();
+    this.setBadge();
+    document.getElementById('cmp-note').style.display = '';
+    document.getElementById('cmp-wrap').style.display = 'none';
+  },
+
+  async draw() {
+    const $ = id => document.getElementById(id);
+    if (!$('algo')) return;
+    const seq = ++this.seq;
+    const algo = $('algo').value;
+    const quantum = Math.max(1, Number($('quantum').value) || 1);
+    let res;
+    if (this.mode === 'backend') {
+      try {
+        res = await apiPost('/scheduler/simulate', this.payload({ algorithm: algo, quantum }));
+      } catch {
+        this.switchToBrowser();
+        return this.draw();
+      }
+    } else {
+      res = this.browserRun(algo, quantum);
+    }
+    if (seq !== this.seq || !$('gantt')) return; // a newer request or page change superseded this one
+
+    const colorOf = id => this.colors[this.jobs.findIndex(j => j.id === id) % this.colors.length];
+    $('gantt').innerHTML = res.timeline.map(s => s.job_id === 'IDLE'
+      ? `<div class="seg idle" style="flex:${s.end - s.start}" title="CPU idle: ${s.start}-${s.end}">idle</div>`
+      : `<div class="seg" style="flex:${s.end - s.start};background:${colorOf(s.job_id)}" title="${UI.esc(s.job_id)}: ${s.start}-${s.end}">${UI.esc(s.job_id)}</div>`).join('');
+    $('axis').innerHTML = res.timeline.map(s => `<span style="flex:${s.end - s.start}">${s.start}</span>`).join('') + `<span>${res.total_time}</span>`;
+    $('sched-body').innerHTML = res.jobs.map(j => `
+      <tr><td><span class="chip" style="background:${colorOf(j.job_id)}">${UI.esc(j.job_id)}</span></td><td>${UI.esc(j.name)}</td>
+      <td class="num">${j.arrival}</td><td class="num">${j.burst}</td><td class="num">${j.priority}</td>
+      <td class="num">${j.waiting}</td><td class="num">${j.turnaround}</td><td class="num">${j.response}</td></tr>`).join('');
+    $('m-wait').textContent = res.avg_waiting.toFixed(2);
+    $('m-turn').textContent = res.avg_turnaround.toFixed(2);
+    $('m-total').textContent = res.total_time;
+    $('pills').innerHTML = [
+      ['Average response time', res.avg_response.toFixed(2)], ['CPU utilisation', res.cpu_utilization.toFixed(1) + '%'],
+      ['Throughput', res.throughput + ' jobs/unit'], ['Context switches', res.context_switches],
+    ].map(([l, v]) => `<div class="pill">${l}<b>${v}</b></div>`).join('');
+  },
+
+  async compare() {
+    const $ = id => document.getElementById(id);
+    if (!$('cmp-body') || this.mode !== 'backend') return;
+    const quantum = Math.max(1, Number($('quantum').value) || 1);
+    let data;
+    try {
+      data = await apiPost('/scheduler/compare', this.payload({ quantum }));
+    } catch {
+      this.switchToBrowser();
+      return;
+    }
+    if (!$('cmp-body')) return;
+    const names = Object.fromEntries(this.algos.map(a => [a.key, a.name]));
+    const cell = (r, k, fmt = v => v) => `<td class="num ${data.best[k] === r.algorithm ? 'best-cell' : ''}">${fmt(r[k])}${data.best[k] === r.algorithm ? ' &#9733;' : ''}</td>`;
+    const minSwitch = Math.min(...data.results.map(r => r.context_switches));
+    $('cmp-body').innerHTML = data.results.map(r => `
+      <tr><td><b>${UI.esc(r.algorithm)}</b> <span class="muted">${UI.esc(names[r.algorithm] || '')}${r.quantum ? ' (q=' + r.quantum + ')' : ''}</span></td>
+      ${cell(r, 'avg_waiting', v => v.toFixed(2))}${cell(r, 'avg_turnaround', v => v.toFixed(2))}${cell(r, 'avg_response', v => v.toFixed(2))}
+      <td class="num">${r.cpu_utilization.toFixed(1)}%</td>
+      <td class="num ${r.context_switches === minSwitch ? 'best-cell' : ''}">${r.context_switches}${r.context_switches === minSwitch ? ' &#9733;' : ''}</td></tr>`).join('');
+  },
+
+  async mount() {
+    const $ = id => document.getElementById(id);
+    this.mode = 'browser';
+    this.algos = this.BROWSER_ALGOS.map(([key, name]) => ({ key, name }));
+    this.fillSelect();
+    try {
+      const list = await apiGet('/scheduler/algorithms');
+      if (!$('algo')) return;
+      this.algos = list.map(a => ({ key: a.key, name: a.name }));
+      this.mode = 'backend';
+      this.fillSelect();
+    } catch { /* stay in browser mode */ }
+    if (!$('algo')) return; // navigated away while waiting
+    this.setBadge();
+    if (this.mode === 'browser') { $('cmp-note').style.display = ''; $('cmp-wrap').style.display = 'none'; }
+    let timer;
+    $('algo').addEventListener('change', () => this.draw());
+    $('quantum').addEventListener('input', () => { this.draw(); clearTimeout(timer); timer = setTimeout(() => this.compare(), 250); });
+    this.draw();
+    this.compare();
   },
 };

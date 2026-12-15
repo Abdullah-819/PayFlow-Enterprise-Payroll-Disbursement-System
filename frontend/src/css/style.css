@@ -330,3 +330,7 @@ button.danger { color: var(--bad); }
 .hero-link:hover { filter: brightness(.95); }
 .hero-btn { display: inline-block; background: var(--hero-btn-bg); color: var(--hero-btn-ink); font-weight: 700; padding: .65rem 1.2rem; border-radius: 11px; text-decoration: none; box-shadow: 0 6px 16px rgba(148,0,211,.3); }
 .hero-btn:hover { transform: translateY(-1px); }
+
+/* OS Lab: backend-driven scheduler */
+.gantt .seg.idle { background: repeating-linear-gradient(45deg, var(--surface-2) 0 8px, var(--line) 8px 16px); color: var(--muted); box-shadow: none; font-weight: 600; }
+.best-cell { color: var(--ok); font-weight: 800; }
