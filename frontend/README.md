@@ -40,3 +40,7 @@ src/js/
 - **Payroll Run:** a browser-side simulation of the worker pool and mutex. The real versions will be Python threads in `backend/src/sync/`, and this page will show their results.
 - **Layout:** a 12-column bento grid (`.bento`, with spans such as `c4`, `c8`, `c12` and row spans `r2`, `r3`). Tiles collapse to two columns and then one on narrow screens.
 - **Theme:** colours are CSS variables at the top of `style.css`, based on the Wisteria bloom palette, with a dark theme toggle in the top bar (the choice is remembered).
+
+## OS Lab workloads
+
+Pick a workload (sample 5 / 50 / 150 / 200 jobs) and a seed; the same seed always generates the same job set. The jobs table is sortable by clicking any header, and the Compare table shows every algorithm side by side, including max waiting time, with a ★ on the best value and `+N%` on the others.
