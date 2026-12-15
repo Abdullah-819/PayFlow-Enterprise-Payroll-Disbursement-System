@@ -334,3 +334,11 @@ button.danger { color: var(--bad); }
 /* OS Lab: backend-driven scheduler */
 .gantt .seg.idle { background: repeating-linear-gradient(45deg, var(--surface-2) 0 8px, var(--line) 8px 16px); color: var(--muted); box-shadow: none; font-weight: 600; }
 .best-cell { color: var(--ok); font-weight: 800; }
+
+/* OS Lab: large workloads */
+.gantt.dense { gap: 0; height: 64px; }
+.gantt.dense .seg { border-radius: 0; box-shadow: none; font-size: 0; min-width: 1px; }
+.gantt.dense .seg:hover { transform: none; filter: brightness(1.25); }
+.gantt-axis.ticks { justify-content: space-between; gap: 0; }
+.jobs-scroll { max-height: 470px; overflow: auto; }
+.jobs-scroll thead th { position: sticky; top: 0; z-index: 1; }

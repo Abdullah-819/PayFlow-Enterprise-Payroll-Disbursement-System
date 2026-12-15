@@ -2,7 +2,7 @@
 // The CPU scheduler runs on the Python backend (/api/scheduler/*) when it is online.
 // When the backend is offline, the browser-side simulation below is used as a fallback.
 const OSLabPage = {
-  jobs: [
+  SAMPLE: [
     { id: 'P1', name: 'Engineering batch', arrival: 0, burst: 6, priority: 3 },
     { id: 'P2', name: 'Finance batch', arrival: 1, burst: 3, priority: 1 },
     { id: 'P3', name: 'HR batch', arrival: 2, burst: 8, priority: 4 },
@@ -10,6 +10,9 @@ const OSLabPage = {
     { id: 'P5', name: 'Bonus payments', arrival: 4, burst: 4, priority: 2 },
   ],
   colors: ['#9400D3', '#5b5bd6', '#C040DE', '#8a5a9e', '#d9489f'],
+  jobs: [],
+  workload: 'sample',
+  seed: 42,
   mode: 'browser', // 'backend' once the Python scheduler answers
   algos: [],
   seq: 0, // guards against out-of-order responses
@@ -101,6 +104,9 @@ const OSLabPage = {
         <div class="card c12">
           <div class="tile-title"><h2>CPU Scheduling: payroll jobs <span id="src-badge" class="badge info plain" style="margin-left:.5rem">checking backend...</span></h2>
             <div class="toolbar" style="margin:0">
+              <select id="workload" title="Workload size">${Workload.PRESETS.map(p => `<option value="${p.key}">${p.label}</option>`).join('')}</select>
+              <label class="muted" id="seed-wrap" style="display:none">Seed <input id="seed" type="number" min="0" value="42" style="width:90px"></label>
+              <button id="reshuffle" class="secondary" style="display:none" title="Generate a different random workload">New random set</button>
               <select id="algo"></select>
               <label class="muted">Quantum <input id="quantum" type="number" min="1" value="2" style="width:70px"></label>
             </div>
@@ -111,7 +117,7 @@ const OSLabPage = {
         </div>
         <div class="card c8 r3">
           <div class="tile-title"><h2>Jobs</h2></div>
-          <div class="table-wrap"><table>
+          <div class="table-wrap jobs-scroll"><table>
             <thead><tr><th>Job</th><th>Name</th><th class="num">Arrival</th><th class="num">Burst</th><th class="num">Priority</th><th class="num">Waiting</th><th class="num">Turnaround</th><th class="num">Response</th></tr></thead>
             <tbody id="sched-body"></tbody>
           </table></div>
@@ -172,11 +178,19 @@ const OSLabPage = {
     }
     if (seq !== this.seq || !$('gantt')) return; // a newer request or page change superseded this one
 
-    const colorOf = id => this.colors[this.jobs.findIndex(j => j.id === id) % this.colors.length];
+    const colorOf = id => this.colorFor(id);
+    const dense = res.timeline.length > 40; // too many slices to label: colour only, hover for details
+    $('gantt').classList.toggle('dense', dense);
     $('gantt').innerHTML = res.timeline.map(s => s.job_id === 'IDLE'
-      ? `<div class="seg idle" style="flex:${s.end - s.start}" title="CPU idle: ${s.start}-${s.end}">idle</div>`
-      : `<div class="seg" style="flex:${s.end - s.start};background:${colorOf(s.job_id)}" title="${UI.esc(s.job_id)}: ${s.start}-${s.end}">${UI.esc(s.job_id)}</div>`).join('');
-    $('axis').innerHTML = res.timeline.map(s => `<span style="flex:${s.end - s.start}">${s.start}</span>`).join('') + `<span>${res.total_time}</span>`;
+      ? `<div class="seg idle" style="flex:${s.end - s.start}" title="CPU idle: ${s.start}-${s.end}">${dense ? '' : 'idle'}</div>`
+      : `<div class="seg" style="flex:${s.end - s.start};background:${colorOf(s.job_id)}" title="${UI.esc(s.job_id)}: ${s.start}-${s.end}">${dense ? '' : UI.esc(s.job_id)}</div>`).join('');
+    if (dense) { // ten evenly spaced time marks instead of one per slice
+      $('axis').classList.add('ticks');
+      $('axis').innerHTML = Array.from({ length: 11 }, (_, i) => `<span>${Math.round(res.total_time * i / 10)}</span>`).join('');
+    } else {
+      $('axis').classList.remove('ticks');
+      $('axis').innerHTML = res.timeline.map(s => `<span style="flex:${s.end - s.start}">${s.start}</span>`).join('') + `<span>${res.total_time}</span>`;
+    }
     $('sched-body').innerHTML = res.jobs.map(j => `
       <tr><td><span class="chip" style="background:${colorOf(j.job_id)}">${UI.esc(j.job_id)}</span></td><td>${UI.esc(j.name)}</td>
       <td class="num">${j.arrival}</td><td class="num">${j.burst}</td><td class="num">${j.priority}</td>
@@ -184,7 +198,9 @@ const OSLabPage = {
     $('m-wait').textContent = res.avg_waiting.toFixed(2);
     $('m-turn').textContent = res.avg_turnaround.toFixed(2);
     $('m-total').textContent = res.total_time;
+    const work = this.jobs.reduce((a, j) => a + j.burst, 0);
     $('pills').innerHTML = [
+      ['Jobs', this.jobs.length], ['Total CPU work', work],
       ['Average response time', res.avg_response.toFixed(2)], ['CPU utilisation', res.cpu_utilization.toFixed(1) + '%'],
       ['Throughput', res.throughput + ' jobs/unit'], ['Context switches', res.context_switches],
     ].map(([l, v]) => `<div class="pill">${l}<b>${v}</b></div>`).join('');
@@ -212,8 +228,27 @@ const OSLabPage = {
       <td class="num ${r.context_switches === minSwitch ? 'best-cell' : ''}">${r.context_switches}${r.context_switches === minSwitch ? ' &#9733;' : ''}</td></tr>`).join('');
   },
 
+  // Small sets use the brand palette; big sets spread hues across violet to pink so neighbours stay distinguishable.
+  colorFor(id) {
+    const i = this.idx[id] ?? 0;
+    if (this.jobs.length <= this.colors.length) return this.colors[i];
+    return `hsl(${255 + (i * 37) % 85} 62% ${38 + (i * 13) % 26}%)`;
+  },
+
+  setWorkload(key) {
+    this.workload = key;
+    const preset = Workload.PRESETS.find(p => p.key === key);
+    this.jobs = key === 'sample' ? this.SAMPLE : Workload.generate(preset.n, this.seed);
+    this.idx = Object.fromEntries(this.jobs.map((j, i) => [j.id, i]));
+    const random = key !== 'sample';
+    document.getElementById('seed-wrap').style.display = random ? '' : 'none';
+    document.getElementById('reshuffle').style.display = random ? '' : 'none';
+    document.getElementById('seed').value = this.seed;
+  },
+
   async mount() {
     const $ = id => document.getElementById(id);
+    this.setWorkload(this.workload);
     this.mode = 'browser';
     this.algos = this.BROWSER_ALGOS.map(([key, name]) => ({ key, name }));
     this.fillSelect();
@@ -228,6 +263,10 @@ const OSLabPage = {
     this.setBadge();
     if (this.mode === 'browser') { $('cmp-note').style.display = ''; $('cmp-wrap').style.display = 'none'; }
     let timer;
+    const refresh = () => { this.draw(); clearTimeout(timer); timer = setTimeout(() => this.compare(), 250); };
+    $('workload').addEventListener('change', () => { this.setWorkload($('workload').value); refresh(); });
+    $('seed').addEventListener('input', () => { this.seed = Math.max(0, Math.floor(Number($('seed').value) || 0)); this.setWorkload(this.workload); refresh(); });
+    $('reshuffle').addEventListener('click', () => { this.seed = Math.floor(Math.random() * 1e6); this.setWorkload(this.workload); refresh(); });
     $('algo').addEventListener('change', () => this.draw());
     $('quantum').addEventListener('input', () => { this.draw(); clearTimeout(timer); timer = setTimeout(() => this.compare(), 250); });
     this.draw();
