@@ -342,3 +342,11 @@ button.danger { color: var(--bad); }
 .gantt-axis.ticks { justify-content: space-between; gap: 0; }
 .jobs-scroll { max-height: 470px; overflow: auto; }
 .jobs-scroll thead th { position: sticky; top: 0; z-index: 1; }
+.jobs-scroll td, .jobs-scroll th { white-space: nowrap; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--brand); }
+th.sortable.asc::after { content: " \25B2"; font-size: .65em; }
+th.sortable.desc::after { content: " \25BC"; font-size: .65em; }
+.delta { color: var(--muted); font-weight: 500; margin-left: .35rem; font-size: .75rem; }
+.jobs-scroll table { font-size: .86rem; }
+.jobs-scroll th, .jobs-scroll td { padding: .55rem .6rem; }

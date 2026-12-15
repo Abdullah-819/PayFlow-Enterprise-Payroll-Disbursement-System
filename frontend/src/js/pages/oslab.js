@@ -118,7 +118,7 @@ const OSLabPage = {
         <div class="card c8 r3">
           <div class="tile-title"><h2>Jobs</h2></div>
           <div class="table-wrap jobs-scroll"><table>
-            <thead><tr><th>Job</th><th>Name</th><th class="num">Arrival</th><th class="num">Burst</th><th class="num">Priority</th><th class="num">Waiting</th><th class="num">Turnaround</th><th class="num">Response</th></tr></thead>
+            <thead id="sched-head"><tr><th class="sortable" data-k="idx">Job</th><th class="sortable" data-k="name">Name</th><th class="sortable num" data-k="arrival">Arrival</th><th class="sortable num" data-k="burst">Burst</th><th class="sortable num" data-k="priority">Priority</th><th class="sortable num" data-k="waiting">Waiting</th><th class="sortable num" data-k="turnaround">Turnaround</th><th class="sortable num" data-k="response">Response</th></tr></thead>
             <tbody id="sched-body"></tbody>
           </table></div>
         </div>
@@ -126,10 +126,10 @@ const OSLabPage = {
         ${UI.stat('Average turnaround time', '-', 'send', 'indigo', 'arrival to completion', 'c4', 'm-turn')}
         ${UI.stat('Total time', '-', 'oslab', 'green', 'until the last job finishes', 'c4', 'm-total')}
         <div class="card c12">
-          <div class="tile-title"><h2>Compare all algorithms</h2><span class="muted" style="font-size:.85rem">lowest value in each column is marked</span></div>
+          <div class="tile-title"><h2>Compare all algorithms</h2><span class="muted" style="font-size:.85rem">&#9733; = lowest in the column. Small % = how much worse than the best.</span></div>
           <p class="muted" id="cmp-note" style="margin:0;display:none">Start the Python backend to compare every algorithm side by side.</p>
           <div class="table-wrap" id="cmp-wrap"><table>
-            <thead><tr><th>Algorithm</th><th class="num">Avg waiting</th><th class="num">Avg turnaround</th><th class="num">Avg response</th><th class="num">CPU utilisation</th><th class="num">Context switches</th></tr></thead>
+            <thead><tr><th>Algorithm</th><th class="num">Avg waiting</th><th class="num">Avg turnaround</th><th class="num">Avg response</th><th class="num">Max waiting</th><th class="num">CPU utilisation</th><th class="num">Context switches</th></tr></thead>
             <tbody id="cmp-body"></tbody>
           </table></div>
         </div>
@@ -191,10 +191,8 @@ const OSLabPage = {
       $('axis').classList.remove('ticks');
       $('axis').innerHTML = res.timeline.map(s => `<span style="flex:${s.end - s.start}">${s.start}</span>`).join('') + `<span>${res.total_time}</span>`;
     }
-    $('sched-body').innerHTML = res.jobs.map(j => `
-      <tr><td><span class="chip" style="background:${colorOf(j.job_id)}">${UI.esc(j.job_id)}</span></td><td>${UI.esc(j.name)}</td>
-      <td class="num">${j.arrival}</td><td class="num">${j.burst}</td><td class="num">${j.priority}</td>
-      <td class="num">${j.waiting}</td><td class="num">${j.turnaround}</td><td class="num">${j.response}</td></tr>`).join('');
+    this.last = res;
+    this.renderRows();
     $('m-wait').textContent = res.avg_waiting.toFixed(2);
     $('m-turn').textContent = res.avg_turnaround.toFixed(2);
     $('m-total').textContent = res.total_time;
@@ -204,6 +202,28 @@ const OSLabPage = {
       ['Average response time', res.avg_response.toFixed(2)], ['CPU utilisation', res.cpu_utilization.toFixed(1) + '%'],
       ['Throughput', res.throughput + ' jobs/unit'], ['Context switches', res.context_switches],
     ].map(([l, v]) => `<div class="pill">${l}<b>${v}</b></div>`).join('');
+  },
+
+  sort: { key: 'idx', dir: 1 },
+
+  // Jobs table, sortable by any column. 'idx' = original (arrival) order.
+  renderRows() {
+    const body = document.getElementById('sched-body');
+    if (!body || !this.last) return;
+    const { key, dir } = this.sort;
+    const rows = this.last.jobs.map(j => ({ ...j, idx: this.idx[j.job_id] ?? 0 }));
+    rows.sort((a, b) => {
+      const x = key === 'name' ? a.name.localeCompare(b.name) : a[key] - b[key];
+      return (x || a.idx - b.idx) * dir;
+    });
+    document.querySelectorAll('#sched-head th').forEach(th => {
+      th.classList.toggle('asc', th.dataset.k === key && dir === 1);
+      th.classList.toggle('desc', th.dataset.k === key && dir === -1);
+    });
+    body.innerHTML = rows.map(j => `
+      <tr><td><span class="chip" style="background:${this.colorFor(j.job_id)}">${UI.esc(j.job_id)}</span></td><td>${UI.esc(j.name)}</td>
+      <td class="num">${j.arrival}</td><td class="num">${j.burst}</td><td class="num">${j.priority}</td>
+      <td class="num">${j.waiting}</td><td class="num">${j.turnaround}</td><td class="num">${j.response}</td></tr>`).join('');
   },
 
   async compare() {
@@ -219,13 +239,19 @@ const OSLabPage = {
     }
     if (!$('cmp-body')) return;
     const names = Object.fromEntries(this.algos.map(a => [a.key, a.name]));
-    const cell = (r, k, fmt = v => v) => `<td class="num ${data.best[k] === r.algorithm ? 'best-cell' : ''}">${fmt(r[k])}${data.best[k] === r.algorithm ? ' &#9733;' : ''}</td>`;
-    const minSwitch = Math.min(...data.results.map(r => r.context_switches));
+    const lowest = k => Math.min(...data.results.map(r => r[k]));
+    // value, a star if it is the lowest, otherwise how much worse than the lowest (in %)
+    const cell = (r, k, fmt = v => v) => {
+      const best = r[k] === lowest(k);
+      const worse = !best && lowest(k) > 0 ? `<small class="delta">+${Math.round((r[k] / lowest(k) - 1) * 100)}%</small>` : '';
+      return `<td class="num ${best ? 'best-cell' : ''}">${fmt(r[k])}${best ? ' &#9733;' : worse}</td>`;
+    };
     $('cmp-body').innerHTML = data.results.map(r => `
       <tr><td><b>${UI.esc(r.algorithm)}</b> <span class="muted">${UI.esc(names[r.algorithm] || '')}${r.quantum ? ' (q=' + r.quantum + ')' : ''}</span></td>
       ${cell(r, 'avg_waiting', v => v.toFixed(2))}${cell(r, 'avg_turnaround', v => v.toFixed(2))}${cell(r, 'avg_response', v => v.toFixed(2))}
+      ${cell(r, 'max_waiting')}
       <td class="num">${r.cpu_utilization.toFixed(1)}%</td>
-      <td class="num ${r.context_switches === minSwitch ? 'best-cell' : ''}">${r.context_switches}${r.context_switches === minSwitch ? ' &#9733;' : ''}</td></tr>`).join('');
+      ${cell(r, 'context_switches')}</tr>`).join('');
   },
 
   // Small sets use the brand palette; big sets spread hues across violet to pink so neighbours stay distinguishable.
@@ -262,6 +288,13 @@ const OSLabPage = {
     if (!$('algo')) return; // navigated away while waiting
     this.setBadge();
     if (this.mode === 'browser') { $('cmp-note').style.display = ''; $('cmp-wrap').style.display = 'none'; }
+    $('sched-head').addEventListener('click', e => {
+      const th = e.target.closest('th');
+      if (!th) return;
+      const key = th.dataset.k;
+      this.sort = { key, dir: this.sort.key === key ? -this.sort.dir : (key === 'idx' || key === 'name' ? 1 : -1) };
+      this.renderRows();
+    });
     let timer;
     const refresh = () => { this.draw(); clearTimeout(timer); timer = setTimeout(() => this.compare(), 250); };
     $('workload').addEventListener('change', () => { this.setWorkload($('workload').value); refresh(); });
