@@ -62,6 +62,7 @@ class ScheduleResult:
     cpu_utilization: float  # percent of total_time the CPU was busy
     throughput: float  # jobs completed per time unit
     context_switches: int
+    max_waiting: int  # the longest any single job waited: shows starvation / unfairness
     extra: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:

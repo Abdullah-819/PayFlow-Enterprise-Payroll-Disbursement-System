@@ -57,9 +57,9 @@ Example request to `/api/scheduler/simulate`:
   ]
 }
 ```
-The response has `timeline` (`job_id`, `start`, `end`; `IDLE` marks gaps where the CPU had nothing to run), `jobs` (per-job metrics), `avg_waiting`, `avg_turnaround`, `avg_response`, `total_time`, `cpu_utilization`, `throughput` and `context_switches`.
+The response has `timeline` (`job_id`, `start`, `end`; `IDLE` marks gaps where the CPU had nothing to run), `jobs` (per-job metrics), `avg_waiting`, `avg_turnaround`, `avg_response`, `max_waiting` (the worst single wait, which exposes starvation), `total_time`, `cpu_utilization`, `throughput` and `context_switches`.
 
 ### Rules
 - Time starts at 0. Ties are broken by earlier arrival, then by the order the jobs were given.
 - In Round Robin, a job that arrives exactly when a time slice ends is queued before the preempted job.
-- Requests are validated: unique job ids, `burst >= 1`, `arrival >= 0`, `quantum >= 1`, at most 50 jobs and 5000 time slices. Invalid input returns HTTP 422.
+- Requests are validated: unique job ids, `burst >= 1`, `arrival >= 0`, `quantum >= 1`, at most 500 jobs and 20000 time slices. Invalid input returns HTTP 422.
