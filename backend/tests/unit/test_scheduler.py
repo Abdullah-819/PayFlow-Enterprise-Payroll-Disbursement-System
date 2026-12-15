@@ -166,3 +166,19 @@ def test_schedule_invariants_on_random_workloads(algo):
         for m in r.jobs:
             assert m.waiting >= 0 and m.response >= 0 and m.response <= m.waiting
             assert m.completion >= m.arrival + m.burst
+
+
+def test_max_waiting_is_the_worst_single_wait():
+    assert simulate("FCFS", SAMPLE).max_waiting == 15
+    assert simulate("RR", SAMPLE, quantum=2).max_waiting == 13
+    for algo in ("FCFS", "SJF", "SRTF", "PRIORITY", "PRIORITY_P", "RR"):
+        r = simulate(algo, SAMPLE, quantum=3)
+        assert r.max_waiting == max(m.waiting for m in r.jobs)
+
+
+def test_convoy_effect_visible_in_max_waiting():
+    # One long job arrives first; many short jobs arrive right after it.
+    jobs = [Job("LONG", 0, 50)] + [Job(f"S{i}", i, 2) for i in range(1, 40)]
+    fcfs, srtf = simulate("FCFS", jobs), simulate("SRTF", jobs)
+    assert fcfs.max_waiting == 87 and srtf.max_waiting == 78  # short jobs queue behind LONG under FCFS
+    assert srtf.avg_waiting < fcfs.avg_waiting

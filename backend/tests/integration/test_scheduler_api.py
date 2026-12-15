@@ -44,7 +44,7 @@ def test_compare_lists_every_algorithm_and_best():
     body = r.json()
     assert [x["algorithm"] for x in body["results"]] == ["FCFS", "SJF", "PRIORITY", "SRTF", "PRIORITY_P", "RR"]
     assert body["best"]["avg_waiting"] == "SRTF"  # SRTF is provably optimal for average waiting time
-    assert set(body["best"]) == {"avg_waiting", "avg_turnaround", "avg_response"}
+    assert set(body["best"]) == {"avg_waiting", "avg_turnaround", "avg_response", "max_waiting"}
 
 
 @pytest.mark.parametrize("payload", [
@@ -63,3 +63,29 @@ def test_invalid_requests_are_rejected(payload):
 
 def test_health_still_works():
     assert client.get("/api/health").json()["status"] == "ok"
+
+
+def big_workload(n, seed=7):
+    import random
+
+    rng = random.Random(seed)
+    return [{"id": f"J{i:03d}", "arrival": rng.randint(0, n * 7), "burst": rng.randint(1, 30), "priority": rng.randint(0, 9)}
+            for i in range(n)]
+
+
+def test_large_workload_of_200_jobs():
+    jobs = big_workload(200)
+    r = client.post("/api/scheduler/compare", json={"jobs": jobs, "quantum": 4})
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["results"]) == 6
+    total_burst = sum(j["burst"] for j in jobs)
+    for res in body["results"]:
+        assert len(res["jobs"]) == 200
+        assert res["total_time"] >= total_burst  # the CPU can never finish before all the work is done
+    assert body["best"]["avg_waiting"] == "SRTF"
+
+
+def test_more_than_500_jobs_rejected():
+    r = client.post("/api/scheduler/simulate", json={"algorithm": "FCFS", "jobs": big_workload(501)})
+    assert r.status_code == 422

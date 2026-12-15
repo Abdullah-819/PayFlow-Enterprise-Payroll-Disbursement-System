@@ -13,7 +13,8 @@ from src.scheduler.samples import SAMPLE_JOBS
 router = APIRouter(prefix="/api/scheduler", tags=["scheduler"])
 
 AlgorithmKey = Literal["FCFS", "SJF", "PRIORITY", "SRTF", "PRIORITY_P", "RR"]
-MAX_SLICES = 5000  # keeps a request from producing an enormous timeline
+MAX_JOBS = 500
+MAX_SLICES = 20_000  # keeps a request from producing an enormous timeline
 
 
 # ------------------------------------------------------------------ request models
@@ -30,7 +31,7 @@ class JobIn(BaseModel):
 
 
 class JobsRequest(BaseModel):
-    jobs: list[JobIn] = Field(min_length=1, max_length=50)
+    jobs: list[JobIn] = Field(min_length=1, max_length=MAX_JOBS)
     quantum: int = Field(default=settings.time_quantum, ge=1, le=1000, description="Time slice for Round Robin")
 
     @model_validator(mode="after")
@@ -79,6 +80,7 @@ class ResultOut(BaseModel):
     cpu_utilization: float
     throughput: float
     context_switches: int
+    max_waiting: int
 
 
 class CompareOut(BaseModel):
@@ -116,6 +118,6 @@ def compare_algorithms(req: JobsRequest):
     results = [simulate(key, jobs, req.quantum).to_dict() for key in ALGORITHMS]
     best = {
         metric: min(results, key=lambda r: r[metric])["algorithm"]  # ties go to the first algorithm listed
-        for metric in ("avg_waiting", "avg_turnaround", "avg_response")
+        for metric in ("avg_waiting", "avg_turnaround", "avg_response", "max_waiting")
     }
     return {"results": results, "best": best}

@@ -183,6 +183,7 @@ def build_result(algorithm: str, jobs: list[Job], timeline: list[Segment], quant
         cpu_utilization=_round(busy / total * 100) if total else 0.0,
         throughput=_round(n / total) if total else 0.0,
         context_switches=switches,
+        max_waiting=max(m.waiting for m in metrics),
     )
 
 
