@@ -76,3 +76,12 @@ SQLite via SQLAlchemy (`DB_URL`), tables created and seeded with 7 demo employee
 | `GET /api/payslips?period=&employee_id=`, `GET /api/payslips/{id}` | Read payslips |
 
 Tax: 0% up to 100,000 gross, 15% of the part above 100,000 up to 200,000, then 15,000 + 20% above 200,000. PF is 5% of basic.
+
+### Seeding demo employees
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe database\seeds\seed_employees.py            # top up to 120 employees
+.\venv\Scripts\python.exe database\seeds\seed_employees.py --reset    # wipe employees/payslips, then seed
+.\venv\Scripts\python.exe database\seeds\seed_employees.py --count 200 --seed 7
+```
