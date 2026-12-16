@@ -454,6 +454,7 @@ const PayrollPage = {
     return true;
   },
   finishRun() {
+    this.saveRun(); // keep the outcome even if the user leaves before the hand-off animation ends
     if (this.failed.length) {
       const lost = this.failed.reduce((a, i) => a + this.rows[i].net, 0);
       this.log(`Disbursement finished: ${this.paidCount} paid, ${this.failed.length} failed (${UI.money(lost)} unpaid)`, 'bad');

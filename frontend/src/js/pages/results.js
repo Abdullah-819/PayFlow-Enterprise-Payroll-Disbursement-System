@@ -4,7 +4,11 @@ const ResultsPage = {
   q: '',
 
   load() {
-    if (typeof PayrollPage !== 'undefined' && PayrollPage.lastRun) return PayrollPage.lastRun;
+    if (typeof PayrollPage !== 'undefined') {
+      if (PayrollPage.lastRun) return PayrollPage.lastRun;
+      // A run that is still in progress (or was left half-way) is shown as it stands.
+      if (PayrollPage.rows && PayrollPage.rows.some(r => r.pay === 'Paid' || r.pay === 'Failed')) return PayrollPage.snapshot();
+    }
     try { return JSON.parse(localStorage.getItem('payflow.lastRun')); } catch { return null; }
   },
   // Retrying needs the live run state, which only exists until the page is reloaded.
