@@ -19,42 +19,62 @@ const PayrollPage = {
   token: 0,
   WORKERS: 3,
 
+  // A run keeps going in the background when you leave this page, and is picked up again when you come back.
+  async newRun() {
+    const emps = await apiOrMock('/employees', MOCK.employees);
+    this.rows = emps.filter(e => e.status === 'Active').map(e => ({ ...e, ...calcPayroll(e), pay: 'Pending' }));
+    this.completed = 1; // stages 0..completed-1 are done
+    this.busy = false; this.retrying = false; this.queue = []; this.locked = false; this.healing = new Set();
+    this.disb = false;
+    this.paidCount = 0;
+    this.paidAmount = 0;
+    this.failed = [];        // row indexes whose payment failed and still need a retry
+    this.combo = 0; this.bestCombo = 0;
+    this.calcDone = 0; this.calcCur = null;
+    this.runStart = null;
+    this.logs = [];
+    this.lane = Array.from({ length: this.WORKERS }, () => ({ text: 'Idle', state: 'idle' }));
+    this.laneBar = Array(this.WORKERS).fill(0);
+    this.laneJob = Array(this.WORKERS).fill(null);   // which employee each worker is paying right now
+    this.workerDone = Array(this.WORKERS).fill(0);
+    this.workerBusyMs = Array(this.WORKERS).fill(0);
+    this.holder = null; this.lockW = null; this.dispatchCount = 0;
+    this.stageInfo = [{ start: Date.now(), end: Date.now() }];
+    this.startBalance = Budget.balance(); // the real company budget, not a demo number
+    this.balance = this.startBalance;
+  },
+  // Other pages (Pipeline) subscribe to what the run is doing.
+  listeners: [],
+  emit(type, data) { this.listeners.forEach(f => { try { f(type, data); } catch { /* a viewer must never break the run */ } }); },
+
   async render() {
-    const resume = this.resumeRetry && this.rows && this.failed && this.failed.length > 0;
+    const resume = !!(this.resumeRetry && this.rows && this.failed && this.failed.length > 0);
     this.resumeRetry = false;
     if (this.failRate === undefined) this.failRate = 0.2; // chance that a bank transfer fails (kept between runs)
     if (this.speed === undefined) this.speed = 3;          // simulation speed multiplier (kept between runs)
-    this.token++;
+    const inProgress = !!this.rows && (this.busy || this.completed > 1) && (this.completed < 5 || this.busy);
+    this._cont = inProgress && !resume;   // came back to a run that is still going: do not reset it
+    this._resume = resume;                // came back from Results to retry the failed payments
     this._detailHtml = ''; this.sel = null;
-    this.busy = false; this.retrying = false; this.queue = []; this.locked = false; this.healing = new Set();
-    this._resume = !!resume;
-    if (resume) { // coming back from the Results page to retry the failed payments: keep the finished run
+    if (this._cont) {
+      this.balance = Budget.balance();
+    } else if (resume) {
+      this.token++; this.busy = false; this.retrying = false; this.queue = []; this.locked = false; this.healing = new Set();
       this.balance = Budget.balance();
     } else {
-      const emps = await apiOrMock('/employees', MOCK.employees);
-      this.rows = emps.filter(e => e.status === 'Active').map(e => ({ ...e, ...calcPayroll(e), pay: 'Pending' }));
-      this.completed = 1; // stages 0..completed-1 are done
-      this.disb = false;
-      this.paidCount = 0;
-      this.paidAmount = 0;
-      this.failed = [];        // row indexes whose payment failed and still need a retry
-      this.combo = 0; this.bestCombo = 0;
-      this.calcDone = 0;
-      this.runStart = null;
-      this.stageInfo = [{ start: Date.now(), end: Date.now() }];
-      this.startBalance = Budget.balance(); // the real company budget, not a demo number
-      this.balance = this.startBalance;
+      this.token++;
+      await this.newRun();
     }
     const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
     const tile = (r, i) => {
-      const st = r.pay === 'Paid' ? 'paid' : r.pay === 'Failed' ? 'failed' : 'pending';
+      const st = r.pay === 'Paid' ? 'paid' : r.pay === 'Failed' ? 'failed' : (r.pay === 'Processing' || r.pay === 'Retrying') ? 'processing' : 'pending';
       const av = UI.avatar(r.name);
       return `<div class="etile st-${st}${st === 'failed' ? ' row-miss' : ''}" id="r${i}" title="${UI.esc(r.name)} - ${UI.esc(r.department)}">
         ${st === 'failed' ? av.replace('class="av"', 'class="av broken"') : av}
         <div class="et-info"><div class="et-name">${UI.esc(r.name)}</div>
-          <div class="et-sub"><span id="pb${i}" class="et-state">${r.pay}</span><b id="n${i}">${r.pay === 'Pending' ? '' : UI.money(r.net)}</b></div>
+          <div class="et-sub"><span id="pb${i}" class="et-state">${r.pay}</span><b id="n${i}">${(r.calced || r.pay === 'Paid' || r.pay === 'Failed') ? UI.money(r.net) : ''}</b></div>
           <div class="row-err" id="re${i}">${UI.esc(r.reason || '')}</div></div>
-        <div class="et-bar"><i id="rb${i}" style="width:${r.pay === 'Paid' ? 100 : 0}%"></i></div></div>`;
+        <div class="et-bar"><i id="rb${i}" style="width:${r.pay === 'Paid' ? 100 : (r.pct || 0)}%"></i></div></div>`;
     };
     return `
       <div class="run-page">
@@ -67,6 +87,7 @@ const PayrollPage = {
             <select id="speed">${opts([[1, 'Realistic 1x'], [3, 'Fast 3x'], [10, 'Turbo 10x']], this.speed)}</select></label>
           <button id="snd" class="chip-btn" type="button"></button>
           <button id="reset" class="secondary">${UI.icon('reset').replace('<svg', '<svg width="15" height="15" style="vertical-align:-2px;margin-right:.35rem;stroke:currentColor"')}New run</button>
+          <a class="chip-btn pipe-link" href="#/pipeline" title="Watch this run flow through the pipeline">Watch in Pipeline</a>
           <button id="retry" class="retry-btn" hidden></button>
           <button id="adv" class="adv-btn"></button>
         </div>
@@ -100,7 +121,7 @@ const PayrollPage = {
             <h2>Worker pool <span class="muted" style="font-weight:400">&middot; ${this.WORKERS} threads</span></h2>
             <div class="pool-meta">
               <span class="lock-chip free" id="lock-chip">${UI.icon('lock')}<span id="lock-text">Mutex: free</span></span>
-              <span class="muted">Queue <b id="q-count" style="color:var(--ink)">${this.rows.length}</b></span>
+              <span class="muted">Queue <b id="q-count" style="color:var(--ink)">${this.disb ? this.queue.length : this.rows.length}</b></span>
             </div>
           </div>
           <div class="lanes">
@@ -130,14 +151,16 @@ const PayrollPage = {
   },
 
   // ---------- helpers ----------
-  $(id) { return document.getElementById(id); },
+  // When this page is not on screen the run carries on; every lookup then returns a harmless detached element.
+  $(id) { return document.getElementById(id) || (this._ghost = this._ghost || document.createElement('div')); },
+  onScreen() { return !!document.getElementById('pl-fill'); },
   wait(ms) {
     const t = this.token;
-    return new Promise(r => setTimeout(() => r(t === this.token && !!this.$('pl-fill')), Math.max(0, ms / (this.speed || 1))));
+    return new Promise(r => setTimeout(() => r(t === this.token), Math.max(0, ms / (this.speed || 1))));
   },
   tween(id, from, to, ms = 800, fmt = UI.money) {
     const el = this.$(id);
-    if (!el) return;
+    if (!el.isConnected) return;
     ms = Math.max(150, ms / (this.speed || 1));
     let t0 = null, done = false;
     const step = now => {
@@ -150,28 +173,32 @@ const PayrollPage = {
     requestAnimationFrame(step);
     setTimeout(() => { done = true; if (el.isConnected) el.textContent = fmt(to); }, ms + 80); // guarantees the final value
   },
-  log(text, kind = 'info') {
-    const box = this.$('timeline');
-    if (!box) return;
+  logEl(e) {
     const el = document.createElement('div');
-    el.className = 'tl-item ' + kind;
-    el.innerHTML = `<span class="tl-dot"></span><div><div class="tl-text">${UI.esc(text)}</div><div class="tl-time">${new Date().toLocaleTimeString('en-GB')}</div></div>`;
-    box.prepend(el);
+    el.className = 'tl-item ' + e.kind;
+    el.innerHTML = `<span class="tl-dot"></span><div><div class="tl-text">${UI.esc(e.text)}</div><div class="tl-time">${e.at}</div></div>`;
+    return el;
+  },
+  log(text, kind = 'info') {
+    const e = { text, kind, at: new Date().toLocaleTimeString('en-GB') };
+    this.logs.unshift(e);
+    if (this.logs.length > 300) this.logs.pop();
+    const box = document.getElementById('timeline');
+    if (box) box.prepend(this.logEl(e));
   },
   setPay(i, status) {
-    const tile = this.$('r' + i), el = this.$('pb' + i);
-    if (!tile || !el) return;
     this.rows[i].pay = status;
+    const tile = this.$('r' + i), el = this.$('pb' + i);
     const st = { Paid: 'paid', Failed: 'failed', Processing: 'processing', Retrying: 'processing' }[status] || 'pending';
     tile.className = tile.className.replace(/\bst-\w+/g, '').trim() + ' st-' + st;
     el.textContent = status;
     PayFX.restart(el, 'pop');
     if (status === 'Paid' || status === 'Failed') this.updateLegend();
   },
-  setBar(i, pct) { const b = this.$('rb' + i); if (b) b.style.width = pct + '%'; },
+  setBar(i, pct) { this.rows[i].pct = pct; this.$('rb' + i).style.width = pct + '%'; },
 
   draw() {
-    if (!this.$('pl-fill')) return;
+    if (!this.onScreen()) return;
     this.stages.forEach((s, i) => {
       const n = this.$('pl-n' + i);
       const done = i < this.completed;
@@ -338,12 +365,15 @@ const PayrollPage = {
     for (let i = 0; i < n; i++) {
       if (!await this.wait(gap)) return false;
       const r = this.rows[i];
+      r.calced = true; this.calcCur = i;
       this.tween('n' + i, 0, r.net, 500);
+      this.emit('calc', { i });
       const tile = this.$('r' + i); PayFX.restart(tile, 'flash');
       this.calcDone++;
       if (every === 1 || (i + 1) % every === 0 || i === n - 1) this.log(every === 1 ? `Calculated payslip for ${r.name}` : `Calculated ${i + 1} of ${n} payslips`);
       this.paintArcs(); this.paintDetail();
     }
+    this.calcCur = null;
     this.log('Calculation complete', 'ok');
     return true;
   },
@@ -354,19 +384,19 @@ const PayrollPage = {
     return true;
   },
   setLane(w, text, state) {
+    this.lane[w] = { text, state };
     const l = this.$('ln' + w);
-    if (!l) return;
     l.className = 'lane ' + state;
     this.$('lt' + w).textContent = text;
   },
-  setLaneBar(w, pct) { const b = this.$('lb' + w); if (b) b.style.width = pct + '%'; },
+  setLaneBar(w, pct) { this.laneBar[w] = pct; this.$('lb' + w).style.width = pct + '%'; },
   setLock(w) {
+    this.lockW = w;
     const chip = this.$('lock-chip');
-    if (!chip) return;
     chip.className = 'lock-chip ' + (w === null ? 'free' : 'held');
     this.$('lock-text').textContent = w === null ? 'Mutex: free' : 'Mutex: held by Worker ' + (w + 1);
   },
-  setQueue() { const q = this.$('q-count'); if (q) q.textContent = this.queue.length; },
+  setQueue() { this.$('q-count').textContent = this.queue.length; },
 
   REASONS: ['Invalid bank account number', 'Bank gateway timeout', 'Beneficiary account frozen', 'IBAN checksum mismatch', 'Daily transfer limit exceeded', 'Beneficiary account closed'],
 
@@ -377,6 +407,8 @@ const PayrollPage = {
       this.setQueue();
       const r = this.rows[i];
       r.attempts = (r.attempts || 0) + 1;
+      const t0 = Date.now(); this.laneJob[w] = i; this.dispatchCount++;
+      this.emit('dispatch', { w, i });
       this.setLane(w, r.name, 'active');
       this.setPay(i, this.healing.has(i) ? 'Retrying' : 'Processing');
       this.reveal(i);
@@ -389,6 +421,8 @@ const PayrollPage = {
       // The bank may reject the transfer. That happens before the shared balance is touched, so no lock is needed.
       if (Math.random() < (this.retrying ? this.failRate / 3 : this.failRate)) {
         const reason = this.REASONS[Math.floor(Math.random() * this.REASONS.length)];
+        this.workerBusyMs[w] += Date.now() - t0; this.laneJob[w] = null; this.workerDone[w]++;
+        this.emit('miss', { w, i });
         this.setLane(w, r.name + ' - transfer failed', 'failed');
         this.failed.push(i);
         r.reason = reason;
@@ -405,7 +439,8 @@ const PayrollPage = {
         this.log(`Worker ${w + 1} blocked: balance mutex is held`, 'warn');
         while (this.locked) { if (!await this.wait(40)) return false; }
       }
-      this.locked = true;
+      this.locked = true; this.holder = i;
+      this.emit('lock', { w, i });
       this.setLock(w);
       this.setLane(w, r.name + ' - updating balance', 'locked');
       if (!await this.wait(450)) return false;
@@ -414,10 +449,12 @@ const PayrollPage = {
       this.balance = Budget.balance();
       this.tween('bal', before, this.balance, 400);
       this.$('bal-bar').style.width = (this.startBalance ? Math.max(0, this.balance / this.startBalance * 100) : 0) + '%';
-      this.locked = false;
+      this.locked = false; this.holder = null;
       this.setLock(null);
       // ---- end critical section ----
       r.reason = '';
+      this.workerBusyMs[w] += Date.now() - t0; this.laneJob[w] = null; this.workerDone[w]++;
+      this.emit('hit', { w, i });
       this.setPay(i, 'Paid');
       this.$('n' + i).textContent = UI.money(r.net);
       this.paidCount++; this.paidAmount += r.net;
@@ -507,6 +544,10 @@ const PayrollPage = {
   },
   landOnResults() {
     this.saveRun();
+    if (location.hash !== '#/payroll') { // finished while the user was on another page: tell them instead of yanking them away
+      PayFX.toast('Payroll run complete', `${this.paidCount} of ${this.rows.length} salaries paid` + (this.failed.length ? `, ${this.failed.length} failed. Open Run Results.` : '. Open Run Results to see the report.'), this.failed.length ? 'bad' : 'ok');
+      return;
+    }
     const n = this.rows.length, f = this.failed.length, rate = Math.round(this.paidCount / n * 100);
     const ov = document.createElement('div');
     ov.className = 'land ' + (f ? 'warn' : 'ok');
@@ -583,10 +624,10 @@ const PayrollPage = {
     });
     clearInterval(this._tick);
     this._tick = setInterval(() => {
-      if (!this.$('pl-pipe')) return clearInterval(this._tick);
+      if (!document.getElementById('pl-pipe')) return clearInterval(this._tick);
       this.paintArcs(); this.paintDetail();
     }, 150);
-    this.$('reset').addEventListener('click', () => renderRoute());
+    this.$('reset').addEventListener('click', () => { this.token++; this.busy = false; this.rows = null; renderRoute(); }); // abandon the current run
     this.$('retry').addEventListener('click', () => this.retryFailed());
     this.$('fail-rate').addEventListener('change', e => { this.failRate = Number(e.target.value); });
     this.$('speed').addEventListener('change', e => { this.speed = Number(e.target.value); });
@@ -594,7 +635,16 @@ const PayrollPage = {
     const paintSnd = () => { snd.textContent = 'Sound: ' + (PayFX.sound ? 'on' : 'off'); };
     snd.addEventListener('click', () => { PayFX.setSound(!PayFX.sound); paintSnd(); PayFX.ping('hit'); });
     paintSnd();
-    this.log(this._resume ? 'Retrying the failed payments' : `Payroll run created for ${this.rows.length} active employees`);
+    if (this._cont || this._resume) { // coming back to a run that already exists: rebuild what the page shows from the saved state
+      const box = this.$('timeline');
+      this.logs.slice().reverse().forEach(e => box.prepend(this.logEl(e)));
+      this.lane.forEach((l, w) => { this.setLane(w, l.text, l.state); this.setLaneBar(w, this.laneBar[w]); });
+      this.setLock(this.lockW);
+      if (this.disb) this.$('pool').classList.add('live');
+      this.rows.forEach((r, i) => { if (r.pay === 'Paid' || r.pay === 'Failed') this.$('r' + i).classList.remove('flash'); });
+    }
+    if (this._resume) this.log('Retrying the failed payments');
+    else if (!this._cont) this.log(`Payroll run created for ${this.rows.length} active employees`);
     this.draw();
     if (this._resume) { this._resume = false; setTimeout(() => this.retryFailed(), 700); }
   },
