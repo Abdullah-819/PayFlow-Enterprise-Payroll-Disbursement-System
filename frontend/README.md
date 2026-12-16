@@ -14,6 +14,7 @@ Open http://localhost:5500. The backend (port 8000) is optional for now. When it
 | Dashboard | Company account balance, payroll totals, department chart, workforce status, top earners |
 | Employees | Search and filter employees, department headcount, salary bands |
 | Budget | Set the company budget once, add or deduct funds, view the ledger |
+| Pipeline | Animated data-flow diagram (sources, ETL, scheduler, worker threads, mutex, outputs) with a live simulation; pick FCFS, SJF, Priority or Round Robin and compare the numbers |
 | Payroll Run | One-screen control room: pipeline from Draft to Disbursed, employee wall, speed control, worker pool, mutex-protected balance, hit/miss payment effects with failure simulation and retry, activity timeline |
 | Payslips | Per-employee payslip and take-home breakdown, printable |
 | OS Lab | CPU scheduler from the Python backend (FCFS, SJF, Priority, SRTF, preemptive Priority, Round Robin): Gantt chart, per-job and average metrics, and a side-by-side comparison of all algorithms |
