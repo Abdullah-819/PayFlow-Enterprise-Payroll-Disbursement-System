@@ -6,6 +6,7 @@ const ICONS = {
   oslab: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
   money: '<path d="M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9.2 9.5 12 10.5s5 1.9 5 4-2.2 3-5 3-5-1.1-5-3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   x: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>',
   minus: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
   send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
