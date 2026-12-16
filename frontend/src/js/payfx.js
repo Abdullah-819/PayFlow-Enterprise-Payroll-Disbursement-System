@@ -25,21 +25,7 @@ const PayFX = {
       o.start(t); o.stop(t + dur + 0.02);
     } catch { /* audio is optional */ }
   },
-  pack: localStorage.getItem('payflow.pack') || 'clips',
-  // real audio clips (frontend/sounds). part=true plays only the first moment so rapid failures don't pile up.
-  _clips: {},
-  clip(name, { vol = 1, max = 0, gap = 0 } = {}) {
-    if (!this.sound) return;
-    try {
-      const now = performance.now(), c = this._clips[name] = this._clips[name] || { a: new Audio('sounds/' + name + '.mp3'), last: 0, t: 0 };
-      if (gap && now - c.last < gap) return;
-      c.last = now; clearTimeout(c.t);
-      c.a.volume = vol; c.a.currentTime = 0;
-      c.a.play().catch(() => {});
-      if (max) c.t = setTimeout(() => c.a.pause(), max);
-    } catch { /* audio is optional */ }
-  },
-  setPack(id) { this.pack = id; localStorage.setItem('payflow.pack', id); },
+  pack: ['classic','meme','cartoon','arcade','duck'].includes(localStorage.getItem('payflow.pack')) ? localStorage.getItem('payflow.pack') : 'classic',
   noise(start, dur, vol = 0.08, from = 3000, to = 300) { // filtered white noise: booms, scratches, whooshes
     if (!this.sound) return;
     try {
@@ -56,7 +42,6 @@ const PayFX = {
   },
   // Sound packs. The meme-style ones are synthesised in the browser (no audio files, no downloads).
   PACKS: {
-    clips: { name: 'Your clips', note: 'Chicken scream on failure (full at the end), vine boom on success' },
     classic: { name: 'Classic blips', note: 'The original soft chimes' },
     meme: { name: 'Meme classics', note: 'Sad trombone, vine boom, airhorn, record scratch' },
     cartoon: { name: 'Cartoon chaos', note: 'Boing, slide whistle, bonk, wobbly "oh no"' },
@@ -65,13 +50,7 @@ const PayFX = {
   },
   ping(kind, n = 0) {
     const T = (f, st, d, ty, v, sl) => this.tone(f, st, d, ty, v, sl), p = this.pack;
-    if (p === 'clips') {
-      if (kind === 'hit') this.clip('vine-boom', { vol: .35, gap: 700 });
-      else if (kind === 'combo') this.clip('vine-boom', { vol: .6, gap: 700 });
-      else if (kind === 'done') this.clip('vine-boom', { vol: 1 });
-      else if (kind === 'miss') this.clip('chicken-scream', { vol: .8, max: 700, gap: 500 });
-      else if (kind === 'partial') this.clip('chicken-scream', { vol: 1 }); // the finale: play it in full
-    } else if (p === 'meme') {
+    if (p === 'meme') {
       if (kind === 'hit') { T(1200, 0, .07, 'square', .05); T(1800, .06, .12, 'square', .05); }
       else if (kind === 'miss') { this.noise(0, .45, .25, 400, 50); T(65, 0, .5, 'sine', .3, 38); } // vine boom
       else if (kind === 'partial') { [293, 277, 261, 246].forEach((f, i) => T(f, i * .26, i === 3 ? .9 : .25, 'sawtooth', .07, i === 3 ? f * .8 : null)); } // sad trombone
