@@ -18,6 +18,11 @@ const PayrollPage = {
     this.disb = false;
     this.paidCount = 0;
     this.paidAmount = 0;
+    if (this.failRate === undefined) this.failRate = 0.2; // chance that a bank transfer fails (kept between runs)
+    this.failed = [];        // row indexes whose payment failed and still need a retry
+    this.healing = new Set(); // rows being retried after a failure
+    this.retrying = false;
+    this.combo = 0; this.bestCombo = 0;
     this.startBalance = Budget.balance(); // the real company budget, not a demo number
     this.balance = this.startBalance;
     this.queue = [];
@@ -60,6 +65,14 @@ const PayrollPage = {
               <div class="progress thin"><div class="progress-bar" id="lb${w}"></div></div>
             </div>`).join('')}
         </div>
+        <div class="hud" id="hud">
+          <div class="sr-ring" title="Success rate"><svg viewBox="0 0 36 36"><circle class="dn-bg" cx="18" cy="18" r="15.9155"/><circle class="dn-fg" id="dn-fg" cx="18" cy="18" r="15.9155" stroke-dasharray="0 100"/></svg><b id="dn-pct">&ndash;</b></div>
+          <div class="hud-item ok"><span>Hits</span><b id="hud-hit">0</b></div>
+          <div class="hud-item bad"><span>Misses</span><b id="hud-miss">0</b></div>
+          <div class="hud-item combo"><span>Combo</span><b id="hud-combo">0</b></div>
+          <div class="hud-item"><span>Best combo</span><b id="hud-best">0</b></div>
+          <span class="combo-banner" id="combo-banner"></span>
+        </div>
         <div class="balance">
           <div class="overall-top"><span>Company account balance (shared resource)</span><b id="bal">${UI.money(this.startBalance)}</b></div>
           <div class="progress"><div class="progress-bar bal-bar" id="bal-bar" style="width:100%"></div></div>
@@ -70,12 +83,16 @@ const PayrollPage = {
           <div class="run-actions">
             <button id="adv"></button>
             <button id="reset" class="secondary">${UI.icon('reset').replace('<svg', '<svg width="15" height="15" style="vertical-align:-2px;margin-right:.35rem;stroke:currentColor"')}New run</button>
+            <button id="retry" class="retry-btn" hidden></button>
+            <label class="fail-pick" title="Chance that each bank transfer fails (simulation)">Failure rate
+              <select id="fail-rate">${[[0, 'None'], [0.1, 'Low 10%'], [0.2, 'Medium 20%'], [0.35, 'High 35%']].map(([v, l]) => `<option value="${v}" ${v === this.failRate ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+            <button id="snd" class="chip-btn" type="button"></button>
             <span class="msg" id="run-msg"></span>
           </div>
-          <div class="table-wrap"><table>
+          <div class="table-wrap pay-scroll" id="pay-scroll"><table>
             <thead><tr><th>Employee</th><th class="num">Gross</th><th class="num">Tax</th><th class="num">PF</th><th class="num">Net</th><th>Payment</th></tr></thead>
             <tbody>${this.rows.map((r, i) => `
-              <tr id="r${i}"><td><div class="person">${UI.avatar(r.name)}${UI.esc(r.name)}</div></td>
+              <tr id="r${i}"><td><div class="person">${UI.avatar(r.name)}<div>${UI.esc(r.name)}<div class="row-err" id="re${i}"></div></div></div></td>
               <td class="num" id="g${i}">&mdash;</td><td class="num" id="x${i}">&mdash;</td><td class="num" id="f${i}">&mdash;</td><td class="num" id="n${i}">&mdash;</td>
               <td><span id="pb${i}">${UI.statusBadge('Pending')}</span><div class="mini"><div class="mini-bar" id="rb${i}"></div></div></td></tr>`).join('')}
             </tbody>
@@ -127,12 +144,13 @@ const PayrollPage = {
       const n = this.$('pl-n' + i);
       const done = i < this.completed;
       const working = this.busy && i === this.completed;
-      n.className = 'pl-node' + (done ? ' done' : '') + (working ? ' working' : '') + (!this.busy && i === this.completed ? ' next' : '');
-      this.$('pl-s' + i).textContent = done ? 'Completed' : working ? 'In progress...' : s.sub;
+      const partial = done && i === 4 && this.failed.length > 0;
+      n.className = 'pl-node' + (done ? ' done' : '') + (partial ? ' partial' : '') + (working ? ' working' : '') + (!this.busy && i === this.completed ? ' next' : '');
+      this.$('pl-s' + i).textContent = partial ? this.failed.length + ' payment' + (this.failed.length > 1 ? 's' : '') + ' failed' : done ? 'Completed' : working ? 'In progress...' : s.sub;
     });
     const reach = this.busy ? this.completed : this.completed - 1;
     this.$('pl-fill').style.width = (Math.min(reach, 4) / 4 * 100) + '%';
-    const frac = this.disb ? this.paidCount / this.rows.length : 0;
+    const frac = this.disb ? (this.paidCount + this.failed.length) / this.rows.length : 0;
     const pct = Math.round(Math.min(4, (this.completed - 1) + frac) / 4 * 100);
     this.$('ov-pct').textContent = pct + '%';
     this.$('ov-bar').style.width = pct + '%';
@@ -141,9 +159,64 @@ const PayrollPage = {
     const btn = this.$('adv');
     const noBudget = !Budget.isSet();
     btn.disabled = this.busy || finished || noBudget;
-    btn.innerHTML = this.busy ? '<span class="btn-spin"></span>Working...' : finished ? 'Run complete' : noBudget ? 'Set budget first' : this.stages[this.completed].action;
-    this.$('pl-state').textContent = this.busy ? 'Processing: ' + this.stages[this.completed].name
-      : finished ? 'All payments disbursed' : 'Next step: ' + this.stages[this.completed].name;
+    btn.innerHTML = this.busy ? '<span class="btn-spin"></span>Working...' : finished ? (this.failed.length ? 'Run finished with failures' : 'Run complete') : noBudget ? 'Set budget first' : this.stages[this.completed].action;
+    this.$('pl-state').textContent = this.busy ? 'Processing: ' + (this.stages[this.completed] ? this.stages[this.completed].name : 'retrying failed payments')
+      : finished ? (this.failed.length ? this.failed.length + ' payment(s) failed. Retry them below' : 'All payments disbursed') : 'Next step: ' + this.stages[this.completed].name;
+
+    const retry = this.$('retry');
+    retry.hidden = !(finished && this.failed.length && !this.busy);
+    retry.innerHTML = UI.icon('reset').replace('<svg', '<svg width="15" height="15" style="vertical-align:-2px;margin-right:.4rem;stroke:currentColor"') + 'Retry failed (' + this.failed.length + ')';
+    this.$('fail-rate').disabled = this.disb;
+    this.updateHud();
+  },
+
+  // ---------- hit / miss feedback ----------
+  avatarOf(i) { const tr = this.$('r' + i); return tr ? tr.querySelector('.av') : null; },
+  updateHud() {
+    if (!this.$('hud-hit')) return;
+    const hits = this.paidCount, miss = this.failed.length, done = hits + miss;
+    const set = (id, v) => { const e = this.$(id); if (e && e.textContent !== String(v)) { e.textContent = v; PayFX.restart(e, 'pop'); } };
+    set('hud-hit', hits); set('hud-miss', miss); set('hud-combo', this.combo); set('hud-best', this.bestCombo);
+    const rate = done ? Math.round(hits / done * 100) : 0;
+    const fg = this.$('dn-fg');
+    fg.setAttribute('stroke-dasharray', rate + ' 100');
+    fg.setAttribute('class', 'dn-fg ' + (!done ? '' : rate >= 85 ? 'good' : rate >= 60 ? 'mid' : 'low'));
+    this.$('dn-pct').textContent = done ? rate + '%' : '\u2013';
+  },
+  banner(text, kind) {
+    const b = this.$('combo-banner');
+    if (!b) return;
+    b.textContent = text; b.className = 'combo-banner ' + kind;
+    PayFX.restart(b, 'show');
+  },
+  reveal(i) { // keep the row being processed in view inside the scrollable table
+    const sc = this.$('pay-scroll'), tr = this.$('r' + i);
+    if (!sc || !tr) return;
+    const top = tr.offsetTop, bot = top + tr.offsetHeight;
+    if (top < sc.scrollTop + 50 || bot > sc.scrollTop + sc.clientHeight - 10) sc.scrollTo({ top: Math.max(0, top - sc.clientHeight / 2), behavior: 'smooth' });
+  },
+  onHit(i, r) {
+    const tr = this.$('r' + i), av = this.avatarOf(i);
+    const healed = this.healing.delete(i);
+    tr.classList.remove('row-miss'); PayFX.restart(tr, 'row-hit');
+    this.$('re' + i).textContent = '';
+    if (healed) PayFX.heal(av);
+    PayFX.hit(av, '+' + UI.money(r.net));
+    this.combo++; this.bestCombo = Math.max(this.bestCombo, this.combo);
+    if ([5, 10, 25, 50].includes(this.combo)) { this.banner('COMBO x' + this.combo, 'good'); PayFX.ping('combo'); }
+    else PayFX.ping('hit', this.combo);
+    if (healed) this.log(`Retry succeeded for ${r.name}`, 'ok');
+  },
+  onMiss(i, r, reason) {
+    const tr = this.$('r' + i);
+    tr.classList.add('row-miss'); PayFX.restart(tr, 'row-shake');
+    this.$('re' + i).textContent = reason;
+    PayFX.miss(this.avatarOf(i));
+    PayFX.shake(this.$('pool'));
+    PayFX.ping('miss');
+    PayFX.toast('Payment failed: ' + r.name, reason + '. No funds were deducted.');
+    if (this.combo >= 3) this.banner('Combo broken x' + this.combo, 'bad');
+    this.combo = 0;
   },
 
   // ---------- stage actions ----------
@@ -184,6 +257,8 @@ const PayrollPage = {
   },
   setQueue() { const q = this.$('q-count'); if (q) q.textContent = this.queue.length; },
 
+  REASONS: ['Invalid bank account number', 'Bank gateway timeout', 'Beneficiary account frozen', 'IBAN checksum mismatch', 'Daily transfer limit exceeded', 'Beneficiary account closed'],
+
   // One worker thread: take a job, "process" it, then enter the critical section to update the shared balance.
   async worker(w) {
     while (this.queue.length) {
@@ -191,12 +266,25 @@ const PayrollPage = {
       this.setQueue();
       const r = this.rows[i];
       this.setLane(w, r.name, 'active');
-      this.setPay(i, 'Processing');
+      this.setPay(i, this.healing.has(i) ? 'Retrying' : 'Processing');
+      this.reveal(i);
       const steps = Math.round((900 + Math.random() * 900) / 60);
       for (let s = 1; s <= steps; s++) {
         const pct = s / steps * 100;
         this.setBar(i, pct); this.setLaneBar(w, pct);
         if (!await this.wait(60)) return false;
+      }
+      // The bank may reject the transfer. That happens before the shared balance is touched, so no lock is needed.
+      if (Math.random() < (this.retrying ? this.failRate / 3 : this.failRate)) {
+        const reason = this.REASONS[Math.floor(Math.random() * this.REASONS.length)];
+        this.setLane(w, r.name + ' - transfer failed', 'failed');
+        this.failed.push(i);
+        this.setPay(i, 'Failed');
+        this.onMiss(i, r, reason);
+        this.log(`Worker ${w + 1}: payment to ${r.name} failed (${reason})`, 'bad');
+        this.draw();
+        if (!await this.wait(750)) return false;
+        continue;
       }
       // ---- critical section: only one worker may update the balance at a time ----
       if (this.locked) {
@@ -220,6 +308,7 @@ const PayrollPage = {
       this.paidCount++; this.paidAmount += r.net;
       this.tween('t-paid', this.paidAmount - r.net, this.paidAmount, 500);
       this.log(`Worker ${w + 1} paid ${UI.money(r.net)} to ${r.name}`, 'ok');
+      this.onHit(i, r);
       this.draw();
     }
     this.setLane(w, 'Idle', 'idle');
@@ -241,14 +330,50 @@ const PayrollPage = {
   },
   async runDisbursement() {
     this.disb = true;
+    this.failed = [];
     this.queue = this.rows.map((_, i) => i);
     this.$('pool').classList.add('live');
     this.log(`Disbursement started: ${this.WORKERS} workers, ${this.queue.length} jobs queued`, 'warn');
     const res = await Promise.all(Array.from({ length: this.WORKERS }, (_, w) => this.worker(w)));
     if (res.some(r => !r)) return false;
-    this.log('All payments disbursed', 'ok');
-    this.celebrate();
+    this.finishRun();
     return true;
+  },
+  finishRun() {
+    if (this.failed.length) {
+      const lost = this.failed.reduce((a, i) => a + this.rows[i].net, 0);
+      this.log(`Disbursement finished: ${this.paidCount} paid, ${this.failed.length} failed (${UI.money(lost)} unpaid)`, 'bad');
+      this.banner(this.failed.length + ' failed', 'bad');
+      PayFX.ping('partial');
+    } else {
+      this.log('All payments disbursed', 'ok');
+      this.banner('Perfect run', 'good');
+      PayFX.ping('done');
+      this.celebrate();
+    }
+  },
+  summary() {
+    const n = this.rows.length, f = this.failed.length;
+    return f ? `Disbursed ${UI.money(this.paidAmount)} to ${this.paidCount} of ${n} employees. ${f} failed.`
+             : `Disbursed ${UI.money(this.paidAmount)} to ${n} employees`;
+  },
+  async retryFailed() {
+    if (this.busy || !this.failed.length) return;
+    const t = this.token;
+    this.busy = true; this.retrying = true;
+    this.queue = this.failed.slice();
+    this.healing = new Set(this.queue);
+    this.failed = [];
+    this.queue.forEach(i => this.setPay(i, 'Retrying'));
+    this.log(`Retrying ${this.queue.length} failed payment${this.queue.length > 1 ? 's' : ''}`, 'warn');
+    this.$('run-msg').textContent = '';
+    this.draw();
+    const res = await Promise.all(Array.from({ length: this.WORKERS }, (_, w) => this.worker(w)));
+    if (t !== this.token || res.some(r => !r)) return;
+    this.busy = false; this.retrying = false;
+    this.finishRun();
+    this.draw();
+    this.$('run-msg').textContent = this.summary();
   },
   celebrate() {
     const wrap = document.createElement('div');
@@ -289,14 +414,18 @@ const PayrollPage = {
     this.completed++;
     this.busy = false;
     this.draw();
-    this.$('run-msg').textContent = this.completed >= 5
-      ? `Disbursed ${UI.money(this.paidAmount)} to ${this.rows.length} employees`
-      : '';
+    this.$('run-msg').textContent = this.completed >= 5 ? this.summary() : '';
   },
 
   mount() {
     this.$('adv').addEventListener('click', () => this.advance());
     this.$('reset').addEventListener('click', () => renderRoute());
+    this.$('retry').addEventListener('click', () => this.retryFailed());
+    this.$('fail-rate').addEventListener('change', e => { this.failRate = Number(e.target.value); });
+    const snd = this.$('snd');
+    const paintSnd = () => { snd.textContent = 'Sound: ' + (PayFX.sound ? 'on' : 'off'); };
+    snd.addEventListener('click', () => { PayFX.setSound(!PayFX.sound); paintSnd(); PayFX.ping('hit'); });
+    paintSnd();
     this.log(`Payroll run created for ${this.rows.length} active employees`);
     this.draw();
   },
