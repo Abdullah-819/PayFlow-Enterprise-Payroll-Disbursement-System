@@ -293,7 +293,7 @@ const PayrollPage = {
     const node = this.$('pl-n' + i);
     if (!node) return;
     PayFX.restart(node, 'just-done');
-    PayFX.burst(node.querySelector('.pl-dot'), ['#34d399', '#D3D3FF', '#ED80E9', '#fbbf24'], 12, 44);
+    PayFX.burst(node.querySelector('.pl-dot'), ['#34d399', '#AFDDE5', '#964734', '#fbbf24'], 12, 44);
     PayFX.ping('hit');
   },
 
@@ -567,7 +567,7 @@ const PayrollPage = {
   celebrate() {
     const wrap = document.createElement('div');
     wrap.className = 'confetti-wrap';
-    const colors = ['#9400D3', '#ED80E9', '#D3D3FF', '#D8BFD8', '#C040DE', '#6a1fc2'];
+    const colors = ['#0FA4AF', '#964734', '#AFDDE5', '#D8BFD8', '#024950', '#024950'];
     for (let i = 0; i < 70; i++) {
       const c = document.createElement('i');
       c.style.left = Math.random() * 100 + '%';

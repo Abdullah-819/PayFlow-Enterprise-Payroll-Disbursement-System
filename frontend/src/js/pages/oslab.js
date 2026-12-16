@@ -9,7 +9,7 @@ const OSLabPage = {
     { id: 'P4', name: 'Executive salaries', arrival: 3, burst: 2, priority: 0 },
     { id: 'P5', name: 'Bonus payments', arrival: 4, burst: 4, priority: 2 },
   ],
-  colors: ['#9400D3', '#5b5bd6', '#C040DE', '#8a5a9e', '#d9489f'],
+  colors: ['#0FA4AF', '#0FA4AF', '#024950', '#8a5a9e', '#d9489f'],
   jobs: [],
   workload: 'sample',
   seed: 42,

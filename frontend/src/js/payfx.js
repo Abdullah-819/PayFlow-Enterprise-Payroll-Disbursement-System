@@ -69,7 +69,7 @@ const PayFX = {
     if (!av) return;
     av.classList.remove('broken', 'crack-in');
     this.restart(av, 'hit-ring');
-    this.burst(av, ['#fbbf24', '#34d399', '#ED80E9', '#D3D3FF', '#9400D3'], 14, 50);
+    this.burst(av, ['#fbbf24', '#34d399', '#964734', '#AFDDE5', '#0FA4AF'], 14, 50);
     this.float(av, amountText, 'ok');
   },
 

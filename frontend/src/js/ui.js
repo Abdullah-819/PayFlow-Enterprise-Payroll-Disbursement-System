@@ -50,7 +50,7 @@ const UI = {
       <div><div class="stat-value" ${id ? `id="${id}"` : ''}>${UI.esc(value)}</div>${sub ? `<div class="stat-sub">${UI.esc(sub)}</div>` : ''}</div></div>`;
   },
   avatar(name) {
-    const palette = ['#9400D3', '#7b2fbf', '#a73bb8', '#6a3dd1', '#8e3fa3', '#b0309e', '#5b3fb5'];
+    const palette = ['#0FA4AF', '#024950', '#964734', '#0b7f8a', '#7a3a2b', '#1c6f78', '#003135'];
     const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % palette.length;
     const initials = name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
     return `<span class="av" style="background:${palette[hue]}">${UI.esc(initials)}</span>`;

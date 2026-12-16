@@ -7,7 +7,7 @@ const PipelinePage = {
   mode: 'live',
   cfg: { n: 24, algo: 'RR', quantum: 500, speed: 2, fail: 0.1 },
   ALGOS: { FCFS: 'FCFS', SJF: 'SJF', PRIORITY: 'Priority', RR: 'Round Robin' },
-  COLORS: ['#22d3ee', '#a78bfa', '#f472b6', '#fbbf24', '#34d399'],
+  COLORS: ['#22d3ee', '#4fd6df', '#f472b6', '#fbbf24', '#34d399'],
   SRC_Y: [88, 192, 296, 400, 504],
   SRC: [
     { t: 'HR Employee Records', s: 'employees table', i: 'employees' },
@@ -139,7 +139,7 @@ const PipelinePage = {
     const mx = G.mutex;
     return `<svg id="pp-svg" viewBox="-118 10 ${this.W} 742" role="img" aria-label="Animated payroll data flow">
       <defs>
-        <linearGradient id="ppGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0"><stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
+        <linearGradient id="ppGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0"><stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#4fd6df"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
         <linearGradient id="scanGrad" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity="0"/><stop offset=".5" stop-color="#22d3ee" stop-opacity=".5"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient>
         <filter id="ppGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
@@ -561,7 +561,7 @@ const PipelinePage = {
         this.addPart(`n${i}_${Math.floor(Math.random() * 8)}`, 900, { color: this.COLORS[i], amb: true, r: 2.2 });
         if (Math.random() < .5) this.addPart('m' + Math.floor(Math.random() * 6), 1100, { color: Math.random() < .5 ? '#fbbf24' : '#22d3ee', amb: true, r: 2.2 });
         if (Math.random() < .25) this.addPart(Math.random() < .5 ? 'bp' : 'rt', 1500, { color: '#fb923c', amb: true, r: 2.2 });
-        if ((this.mode === 'sim' && !this.running) || (this.mode === 'live' && !PayrollPage.busy)) this.addPart(this.MAIN[Math.floor(Math.random() * this.MAIN.length)], 1200, { color: '#a78bfa', amb: true, r: 2.2 });
+        if ((this.mode === 'sim' && !this.running) || (this.mode === 'live' && !PayrollPage.busy)) this.addPart(this.MAIN[Math.floor(Math.random() * this.MAIN.length)], 1200, { color: '#4fd6df', amb: true, r: 2.2 });
       }
     }
     if (now - (this.lastPaint || 0) > 90) { this.lastPaint = now; this.paintAll(); }

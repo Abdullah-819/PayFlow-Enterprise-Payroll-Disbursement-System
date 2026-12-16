@@ -44,7 +44,7 @@ const PayslipsPage = {
         <div class="stat-sub">${takeHome}% of gross pay for ${month}</div></div>
         <div><div class="stack"><i style="width:${takeHome}%;background:var(--hero-a)"></i></div>
         <div class="legend"><span style="--c:var(--hero-a)">Take-home ${takeHome}%</span><span style="--c:var(--hero-b)">Deducted ${(100 - takeHome).toFixed(1)}%</span></div></div>`;
-      const parts = [['Net pay', c.net, '#9400D3'], ['Income tax', c.tax, '#ED80E9'], ['Provident fund', c.pf, '#a5a5f5']];
+      const parts = [['Net pay', c.net, '#0FA4AF'], ['Income tax', c.tax, '#964734'], ['Provident fund', c.pf, '#a5a5f5']];
       let acc = 0;
       const stops = parts.map(([, v, col]) => { const n = v / c.gross * 100; const s = `${col} ${acc}% ${acc + n}%`; acc += n; return s; }).join(', ');
       document.getElementById('slip-donut').innerHTML = `

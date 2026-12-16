@@ -161,6 +161,6 @@ const ResultsPage = {
     document.getElementById('res-new').addEventListener('click', () => { PayrollPage.resumeRetry = false; location.hash = '#/payroll'; });
     const retry = document.getElementById('res-retry');
     if (retry) retry.addEventListener('click', () => { PayrollPage.resumeRetry = true; location.hash = '#/payroll'; });
-    if (s.rate === 100) PayFX.burst(document.querySelector('.res-ring'), ['#34d399', '#D3D3FF', '#ED80E9', '#fbbf24', '#9400D3'], 26, 120);
+    if (s.rate === 100) PayFX.burst(document.querySelector('.res-ring'), ['#34d399', '#AFDDE5', '#964734', '#fbbf24', '#0FA4AF'], 26, 120);
   },
 };
