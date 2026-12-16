@@ -833,4 +833,3 @@ tr.row-shake { animation: shake .5s; }
 .dev small { font-size: .7rem; color: var(--side-muted); }
 .devs + .sidebar-foot { margin-top: 0; }
 @media (max-height: 760px) { .dev small { display: none; } .dev { padding: .2rem .4rem; } }
-@media (max-height: 820px) { .sidebar-foot .user { display: none; } }
