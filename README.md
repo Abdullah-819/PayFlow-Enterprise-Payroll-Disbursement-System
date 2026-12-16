@@ -30,6 +30,7 @@ Open http://localhost:5500
 | Project structure, backend skeleton, health endpoint | Done |
 | Frontend: Dashboard, Employees, Budget, Payroll Run, Payslips, OS Lab | Done (runs on sample data) |
 | Budget: one-time company budget, funds adjustments, ledger, salary deductions | Done (stored in browser `localStorage`) |
+| Run Results page: animated hand-off, paid/failed report, retry, CSV export | Done |
 | Payroll Run: pipeline, worker pool, mutex-protected balance, funds check | Done (browser demo) |
 | Backend: database models, auth, payroll calculation, APIs | Planned |
 | Backend scheduler: FCFS, SJF, Priority, SRTF, preemptive Priority, Round Robin, with API and tests | Done |
