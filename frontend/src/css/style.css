@@ -822,3 +822,15 @@ tr.row-shake { animation: shake .5s; }
 .snd-opt:hover { transform: none; filter: none; border-color: var(--line); } .snd-opt.on { border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring); }
 .snd-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand), var(--accent)); color: #fff; font-size: 1.1rem; }
 .tm-card { max-height: 92vh; overflow-y: auto; }
+
+/* sidebar: developer credits */
+.devs { margin-top: auto; padding: .6rem .4rem .8rem; }
+.devs .nav-label { padding-left: .4rem; }
+.dev { display: flex; align-items: center; gap: .6rem; padding: .32rem .4rem; border-radius: 10px; }
+.dev:hover { background: var(--side-hover); }
+.dev .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: .68rem; font-weight: 700; flex-shrink: 0; }
+.dev b { display: block; font-size: .82rem; color: var(--side-strong); line-height: 1.15; }
+.dev small { font-size: .7rem; color: var(--side-muted); }
+.devs + .sidebar-foot { margin-top: 0; }
+@media (max-height: 760px) { .dev small { display: none; } .dev { padding: .2rem .4rem; } }
+@media (max-height: 820px) { .sidebar-foot .user { display: none; } }
