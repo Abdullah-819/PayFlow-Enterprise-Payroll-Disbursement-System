@@ -39,7 +39,7 @@ const EmployeesPage = {
             <span class="muted" id="emp-count"></span>
             <button id="emp-add" ${this.online ? '' : 'disabled title="Backend offline: showing sample data"'}>+ Add employee</button>
           </div>
-          <div class="table-wrap"><table>
+          <div class="table-wrap emp-scroll"><table>
             <thead><tr><th>Employee</th><th>Department</th><th class="num">Basic</th><th class="num">Allowances</th><th>Status</th><th></th></tr></thead>
             <tbody id="emp-body"></tbody>
           </table></div>

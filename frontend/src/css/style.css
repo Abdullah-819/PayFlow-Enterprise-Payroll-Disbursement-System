@@ -359,3 +359,15 @@ th.sortable.desc::after { content: " \25BC"; font-size: .65em; }
 .fld input, .fld select { font-size: .95rem; color: var(--ink); font-weight: 400; }
 .fld-row { display: flex; gap: .8rem; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .4rem; }
+
+/* Employees: scrollable list with sticky header */
+.emp-scroll { max-height: 620px; overflow-y: auto; overflow-x: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--brand) var(--surface-2); }
+.emp-scroll thead th { position: sticky; top: 0; z-index: 1; }
+.emp-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.emp-scroll::-webkit-scrollbar-track { background: var(--surface-2); border-radius: 999px; }
+.emp-scroll::-webkit-scrollbar-thumb { background: var(--brand); border-radius: 999px; border: 2px solid var(--surface-2); }
+.emp-scroll::-webkit-scrollbar-thumb:hover { background: #7a00ad; }
+.emp-scroll td, .emp-scroll th { white-space: nowrap; padding: .6rem .6rem; }
+.emp-scroll .chip-btn { padding: .3rem .65rem; }
+.emp-scroll .person { gap: .6rem; }
+.emp-scroll td:last-child, .emp-scroll th:last-child { padding-right: 1.1rem; }
