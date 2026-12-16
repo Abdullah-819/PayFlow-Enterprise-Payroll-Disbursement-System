@@ -102,7 +102,7 @@ const PipelinePage = {
     const etl = [['extract', 'eye', 'Extract', 'validate'], ['transform', 'calc', 'Transform', 'gross to net'], ['load', 'shield', 'Load', 'write + commit']]
       .map(([id, ic, t, s]) => this.node(id, ic, t, s, `<text class="pn-m" id="am-${id}" x="${G[id].x + 12}" y="${G[id].y + G[id].h - 12}"></text><text class="pn-s" id="bz-${id}" x="${G[id].x + 12}" y="${G[id].y + 74}"></text>`)).join('');
     const mx = G.mutex;
-    return `<svg id="pp-svg" viewBox="0 0 ${this.W} ${this.H}" role="img" aria-label="Animated payroll data flow">
+    return `<svg id="pp-svg" viewBox="8 10 1184 666" role="img" aria-label="Animated payroll data flow">
       <defs>
         <linearGradient id="ppGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${this.W}" y2="0"><stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
         <filter id="ppGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -135,7 +135,7 @@ const PipelinePage = {
     return `
       <div class="pipe-page">
       <div class="run-bar">
-        <div class="rb-title"><h1>Pipeline</h1><p>How payroll data arrives, who processes it, which algorithm is used and how long each step takes</p></div>
+        <div class="rb-title"><h1>Pipeline</h1><p>How data arrives, who processes it, which algorithm is used and how long it takes</p></div>
         <div class="rb-controls">
           <label class="fail-pick">Employees <select id="pp-n">${opts([[12, '12'], [24, '24'], [48, '48'], [96, '96']], c.n)}</select></label>
           <label class="fail-pick">Scheduler <select id="pp-algo">${opts(Object.entries(this.ALGOS), c.algo)}</select></label>
@@ -146,10 +146,14 @@ const PipelinePage = {
           <button id="pp-play" class="adv-btn"></button>
         </div>
       </div>
-      <div class="pp-stats" id="pp-stats"></div>
-      <div class="pipe-stage" id="pp-stage">${this.svg()}
-        <div class="pp-done" id="pp-done" hidden></div></div>
-      <div class="card pp-detail" id="pp-detail"></div>
+      <div class="pp-main">
+        <div class="pipe-stage" id="pp-stage">${this.svg()}
+          <div class="pp-done" id="pp-done" hidden></div></div>
+        <div class="pp-side">
+          <div class="pp-stats" id="pp-stats"></div>
+          <div class="card pp-detail" id="pp-detail"></div>
+        </div>
+      </div>
       </div>`;
   },
 
@@ -375,8 +379,8 @@ const PipelinePage = {
     const q = this.$('pp-q-wrap'); if (q) q.style.display = c.algo === 'RR' ? '' : 'none';
     const st = this.$('pp-stats');
     if (st) {
-      const tiles = [['Elapsed', (this.sim / 1000).toFixed(1) + ' s'], ['Paid', this.paidDone + ' / ' + n], ['Failed', this.failed],
-        ['Avg wait', m.wait + ' ms'], ['Avg turnaround', m.turn + ' ms'], ['Throughput', m.thr + ' /s'], ['Worker utilisation', m.util + '%'],
+      const tiles = [['Elapsed', (this.sim / 1000).toFixed(1) + ' s'], ['Paid', this.paidDone + '/' + n], ['Failed', this.failed],
+        ['Avg wait', m.wait + ' ms'], ['Turnaround', m.turn + ' ms'], ['Throughput', m.thr + '/s'], ['Utilisation', m.util + '%'],
         ['Dispatches', this.dispatches], ['Preempted', this.preempts]];
       const html = tiles.map(([k, v]) => `<div class="pps"><span>${k}</span><b>${v}</b></div>`).join('');
       if (st.dataset.h !== html) { st.dataset.h = html; st.innerHTML = html; }
