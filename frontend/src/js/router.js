@@ -1,4 +1,5 @@
 const routes = {
+  '/pipeline': PipelinePage,
   '/dashboard': DashboardPage,
   '/employees': EmployeesPage,
   '/budget': BudgetPage,
@@ -9,6 +10,7 @@ const routes = {
 };
 
 const NAV = [
+  ['/pipeline', 'Pipeline', 'pipeline'],
   ['/dashboard', 'Dashboard', 'dashboard'],
   ['/employees', 'Employees', 'employees'],
   ['/budget', 'Budget', 'wallet'],
