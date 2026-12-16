@@ -1,10 +1,20 @@
 const PayrollPage = {
   stages: [
-    { name: 'Draft', icon: 'payslips', sub: 'Run created', action: '' },
-    { name: 'Calculated', icon: 'calc', sub: 'Gross to net', action: 'Run calculation' },
-    { name: 'HR Review', icon: 'eye', sub: 'Verification', action: 'Submit to HR review' },
-    { name: 'Finance Approval', icon: 'shield', sub: 'Funds check', action: 'Request finance approval' },
-    { name: 'Disbursed', icon: 'send', sub: 'Bank transfers', action: 'Disburse payments' },
+    { name: 'Draft', icon: 'payslips', sub: 'Run created', action: '', os: 'NEW',
+      desc: 'The payroll run is created for every active employee and waits to be admitted to the ready queue.',
+      osDesc: 'Process creation: the job exists but has not been scheduled yet.' },
+    { name: 'Calculated', icon: 'calc', sub: 'Gross to net', action: 'Run calculation', os: 'READY / RUNNING',
+      desc: 'Gross pay, tax slabs and provident fund are calculated for each payslip to arrive at the net salary.',
+      osDesc: 'A CPU-bound burst: the scheduler gives it processor time to compute every payslip.' },
+    { name: 'HR Review', icon: 'eye', sub: 'Verification', action: 'Submit to HR review', os: 'WAITING',
+      desc: 'HR verifies the calculated payslips before any money can move.',
+      osDesc: 'Blocked on human I/O: the run cannot continue until HR responds.' },
+    { name: 'Finance Approval', icon: 'shield', sub: 'Funds check', action: 'Request finance approval', os: 'WAITING',
+      desc: 'Finance checks that the company account can cover the whole net payroll.',
+      osDesc: 'Resource allocation check: proceed only if the request leaves the account in a safe state.' },
+    { name: 'Disbursed', icon: 'send', sub: 'Bank transfers', action: 'Disburse payments', os: 'RUNNING',
+      desc: 'Worker threads send the bank transfers in parallel. Failed transfers can be retried.',
+      osDesc: 'Parallel worker threads; the shared balance is a critical section guarded by a mutex.' },
   ],
   token: 0,
   WORKERS: 3,
@@ -23,6 +33,10 @@ const PayrollPage = {
     this.healing = new Set(); // rows being retried after a failure
     this.retrying = false;
     this.combo = 0; this.bestCombo = 0;
+    this.calcDone = 0;
+    this.sel = null; // stage pinned by the user; null follows the current stage
+    this.stageInfo = [{ start: Date.now(), end: Date.now() }];
+    this._detailHtml = '';
     this.startBalance = Budget.balance(); // the real company budget, not a demo number
     this.balance = this.startBalance;
     this.queue = [];
@@ -33,14 +47,17 @@ const PayrollPage = {
       <div class="bento">
       <div class="card pipeline-card c12">
         <div class="pl-head"><h2>Payroll pipeline</h2><span class="muted" id="pl-state"></span></div>
-        <div class="pipeline">
-          <div class="pl-track"><div class="pl-fill" id="pl-fill"></div></div>
+        <div class="pipeline" id="pl-pipe">
+          <div class="pl-track"><div class="pl-fill" id="pl-fill"><i class="pk"></i><i class="pk"></i><i class="pk"></i></div></div>
           ${this.stages.map((s, i) => `
-            <div class="pl-node" id="pl-n${i}">
-              <div class="pl-dot"><span class="pl-ring"></span>${UI.icon(s.icon)}<span class="pl-check">${UI.icon('check')}</span></div>
+            <div class="pl-node" id="pl-n${i}" role="button" tabindex="0" data-stage="${i}" aria-label="${s.name}: show details">
+              <div class="pl-dot"><span class="pl-ring"></span>
+                <span class="pl-arcwrap"><svg viewBox="0 0 72 72"><circle class="arc-bg" cx="36" cy="36" r="33"/><circle class="arc-fg" id="pl-a${i}" cx="36" cy="36" r="33" pathLength="100" stroke-dasharray="0 100"/></svg></span>
+                ${UI.icon(s.icon)}<span class="pl-check">${UI.icon('check')}</span></div>
               <div class="pl-name">${s.name}</div><div class="pl-sub" id="pl-s${i}">${s.sub}</div>
             </div>`).join('')}
         </div>
+        <div class="pl-detail" id="pl-detail" aria-live="polite"></div>
         <div class="overall">
           <div class="overall-top"><span>Overall progress</span><b id="ov-pct">0%</b></div>
           <div class="progress"><div class="progress-bar" id="ov-bar"></div></div>
@@ -163,11 +180,79 @@ const PayrollPage = {
     this.$('pl-state').textContent = this.busy ? 'Processing: ' + (this.stages[this.completed] ? this.stages[this.completed].name : 'retrying failed payments')
       : finished ? (this.failed.length ? this.failed.length + ' payment(s) failed. Retry them below' : 'All payments disbursed') : 'Next step: ' + this.stages[this.completed].name;
 
+    this.$('pl-pipe').classList.toggle('busy', this.busy);
+    this.paintArcs();
+    this.paintDetail();
     const retry = this.$('retry');
     retry.hidden = !(finished && this.failed.length && !this.busy);
     retry.innerHTML = UI.icon('reset').replace('<svg', '<svg width="15" height="15" style="vertical-align:-2px;margin-right:.4rem;stroke:currentColor"') + 'Retry failed (' + this.failed.length + ')';
     this.$('fail-rate').disabled = this.disb;
     this.updateHud();
+  },
+
+  // ---------- interactive pipeline ----------
+  current() { return this.busy && this.completed < 5 ? this.completed : Math.min(this.completed, 4); },
+  stageProgress(i) {
+    const n = this.rows.length || 1;
+    if (i === 1) return this.calcDone / n;
+    if (i === 4) return (this.paidCount + this.failed.length) / n;
+    const st = this.stageInfo[i];
+    return st && st.start ? Math.min(1, (Date.now() - st.start) / 1500) : 0;
+  },
+  paintArcs() {
+    this.stages.forEach((_, i) => {
+      const a = this.$('pl-a' + i);
+      if (!a) return;
+      const working = this.busy && i === this.completed;
+      const p = working ? Math.max(3, Math.round(this.stageProgress(i) * 100)) : 0;
+      const v = p + ' 100';
+      if (a.getAttribute('stroke-dasharray') !== v) a.setAttribute('stroke-dasharray', v);
+    });
+  },
+  fmtDur(ms) { return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s'; },
+  detailMetrics(i) {
+    const n = this.rows.length, sum = k => this.rows.reduce((a, r) => a + r[k], 0);
+    const doneStage = i < this.completed, working = this.busy && i === this.completed;
+    if (i === 0) return [['Employees in run', n], ['Period', new Date().toLocaleString('en-GB', { month: 'long', year: 'numeric' })]];
+    if (i === 1) return doneStage ? [['Gross', UI.money(sum('gross'))], ['Deductions', UI.money(sum('deductions'))], ['Net payable', UI.money(sum('net'))]]
+      : [['Payslips calculated', this.calcDone + ' / ' + n]];
+    if (i === 2) return [['Payslips to verify', n], ['Result', doneStage ? 'Approved by HR' : working ? 'Reviewing...' : 'Pending']];
+    if (i === 3) return [['Net payroll needed', UI.money(sum('net'))], ['Account balance', UI.money(Budget.balance())], ['Result', doneStage ? 'Funds verified' : working ? 'Checking...' : 'Pending']];
+    const proc = this.paidCount + this.failed.length;
+    return [['Paid', this.paidCount + ' / ' + n], ['Failed', this.failed.length], ['Amount paid', UI.money(this.paidAmount)],
+      ['Success rate', proc ? Math.round(this.paidCount / proc * 100) + '%' : '\u2013']];
+  },
+  paintDetail() {
+    const box = this.$('pl-detail');
+    if (!box) return;
+    const i = this.sel === null ? this.current() : this.sel, s = this.stages[i];
+    const partial = i === 4 && this.completed > 4 && this.failed.length > 0;
+    const working = this.busy && i === this.completed;
+    const done = i < this.completed;
+    const [label, kind] = partial ? ['Completed with failures', 'bad'] : done ? ['Completed', 'ok'] : working ? ['In progress', 'info'] : i === this.completed ? ['Up next', 'warn'] : ['Waiting for earlier steps', 'plain'];
+    const st = this.stageInfo[i];
+    const timing = st && st.start ? `Started ${new Date(st.start).toLocaleTimeString('en-GB')}` + (st.end ? ` &middot; took ${this.fmtDur(st.end - st.start)}` : working ? ' &middot; running...' : '') : 'Not started yet';
+    const html = `<div class="pld-main"><div class="pld-ic">${UI.icon(s.icon)}</div><div>
+        <div class="pld-title"><h3>Step ${i + 1}: ${s.name}</h3>${UI.badge(label, kind)}</div>
+        <p>${s.desc}</p>
+        <div class="pld-os"><b>OS: process state ${s.os}</b><span>${s.osDesc}</span></div>
+        <div class="pld-time">${timing}</div></div></div>
+      <div class="pld-metrics">${this.detailMetrics(i).map(([k, v]) => `<div class="pld-m"><span>${k}</span><b>${UI.esc(String(v))}</b></div>`).join('')}</div>`;
+    this.stages.forEach((_, k) => { const nd = this.$('pl-n' + k); if (nd) nd.classList.toggle('sel', k === i); });
+    if (html === this._detailHtml) return;
+    const changedStage = this._detailStage !== i;
+    this._detailHtml = html; this._detailStage = i;
+    box.className = 'pl-detail ' + kind;
+    box.innerHTML = html;
+    if (changedStage) PayFX.restart(box, 'swap');
+  },
+  stageDone(i) {
+    this.stageInfo[i].end = Date.now();
+    const node = this.$('pl-n' + i);
+    if (!node) return;
+    PayFX.restart(node, 'just-done');
+    PayFX.burst(node.querySelector('.pl-dot'), ['#34d399', '#D3D3FF', '#ED80E9', '#fbbf24'], 12, 44);
+    PayFX.ping('hit');
   },
 
   // ---------- hit / miss feedback ----------
@@ -228,7 +313,9 @@ const PayrollPage = {
       this.tween('g' + i, 0, r.gross, 600); this.tween('x' + i, 0, r.tax, 600);
       this.tween('f' + i, 0, r.pf, 600); this.tween('n' + i, 0, r.net, 600);
       const tr = this.$('r' + i); tr.classList.remove('flash'); void tr.offsetWidth; tr.classList.add('flash');
+      this.calcDone++;
       this.log(`Calculated payslip for ${r.name}`);
+      this.paintArcs(); this.paintDetail();
     }
     const sum = k => this.rows.reduce((a, r) => a + r[k], 0);
     this.tween('t-gross', 0, sum('gross'), 1000); this.tween('t-ded', 0, sum('deductions'), 1000);
@@ -397,6 +484,8 @@ const PayrollPage = {
     const t = this.token;
     const idx = this.completed;
     this.busy = true;
+    this.sel = null;
+    this.stageInfo[idx] = { start: Date.now() };
     this.draw();
     let ok = true;
     if (idx === 1) ok = await this.runCalculation();
@@ -413,12 +502,27 @@ const PayrollPage = {
     if (!ok) return;
     this.completed++;
     this.busy = false;
+    this.stageDone(idx);
     this.draw();
     this.$('run-msg').textContent = this.completed >= 5 ? this.summary() : '';
   },
 
   mount() {
     this.$('adv').addEventListener('click', () => this.advance());
+    const pipe = this.$('pl-pipe');
+    const pick = nd => { if (!nd) return; const i = Number(nd.dataset.stage); this.sel = this.sel === i ? null : i; this.paintDetail(); };
+    pipe.addEventListener('click', ev => pick(ev.target.closest('.pl-node')));
+    pipe.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(ev.target.closest('.pl-node')); } });
+    const card = pipe.closest('.pipeline-card');
+    card.addEventListener('pointermove', ev => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', ev.clientX - r.left + 'px'); card.style.setProperty('--my', ev.clientY - r.top + 'px');
+    });
+    clearInterval(this._tick);
+    this._tick = setInterval(() => {
+      if (!this.$('pl-pipe')) return clearInterval(this._tick);
+      this.paintArcs(); this.paintDetail();
+    }, 150);
     this.$('reset').addEventListener('click', () => renderRoute());
     this.$('retry').addEventListener('click', () => this.retryFailed());
     this.$('fail-rate').addEventListener('change', e => { this.failRate = Number(e.target.value); });
