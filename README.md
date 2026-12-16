@@ -41,7 +41,7 @@ The frontend uses mock data and a browser-side simulation until it is wired to t
 - **Dashboard:** live company account balance, payroll totals, department chart, workforce status and top earners.
 - **Employees:** searchable, filterable employee list with department and salary-band summaries.
 - **Budget:** set the company budget once, then add or deduct funds. Every movement is recorded in a ledger.
-- **Payroll Run:** animated pipeline (Draft, Calculated, HR Review, Finance Approval, Disbursed), a worker pool paying employees in parallel, a mutex around the shared balance, an insufficient-funds check, and a live activity timeline. Salaries are deducted from the company budget.
+- **Payroll Run:** animated pipeline (Draft, Calculated, HR Review, Finance Approval, Disbursed), a worker pool paying employees in parallel, a mutex around the shared balance, an insufficient-funds check, simulated bank failures with shattering-avatar miss effects, hit sparkles, combo scoreboard, error toasts and a retry for failed payments, and a live activity timeline. Salaries are deducted from the company budget.
 - **Payslips:** per-employee payslip with earnings, deductions and a take-home breakdown. Printable.
 - **OS Lab:** CPU scheduling from the Python backend (FCFS, SJF, Priority, SRTF, preemptive Priority, Round Robin) with a Gantt chart, waiting, turnaround and response times, and an all-algorithm comparison. Falls back to a browser copy when the backend is offline.
 
