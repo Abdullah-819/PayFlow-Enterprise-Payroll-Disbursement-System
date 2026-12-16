@@ -25,12 +25,64 @@ const PayFX = {
       o.start(t); o.stop(t + dur + 0.02);
     } catch { /* audio is optional */ }
   },
+  pack: localStorage.getItem('payflow.pack') || 'classic',
+  setPack(id) { this.pack = id; localStorage.setItem('payflow.pack', id); },
+  noise(start, dur, vol = 0.08, from = 3000, to = 300) { // filtered white noise: booms, scratches, whooshes
+    if (!this.sound) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      this._ctx = this._ctx || new AC(); const c = this._ctx;
+      if (c.state === 'suspended') c.resume();
+      const len = Math.max(1, Math.floor(c.sampleRate * dur)), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + start;
+      src.buffer = buf; f.type = 'lowpass'; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f).connect(g).connect(c.destination); src.start(t);
+    } catch { /* audio is optional */ }
+  },
+  // Sound packs. The meme-style ones are synthesised in the browser (no audio files, no downloads).
+  PACKS: {
+    classic: { name: 'Classic blips', note: 'The original soft chimes' },
+    meme: { name: 'Meme classics', note: 'Sad trombone, vine boom, airhorn, record scratch' },
+    cartoon: { name: 'Cartoon chaos', note: 'Boing, slide whistle, bonk, wobbly "oh no"' },
+    arcade: { name: '8-bit arcade', note: 'Coin pickups and game-over jingles' },
+    duck: { name: 'Quack squad', note: 'Quacks, honks and squeaks' },
+  },
   ping(kind, n = 0) {
-    if (kind === 'hit') { const f = 700 + Math.min(n, 10) * 40; this.tone(f, 0, 0.09); this.tone(f * 1.5, 0.07, 0.14); }
-    else if (kind === 'miss') { this.tone(190, 0, 0.32, 'sawtooth', 0.07, 70); this.tone(95, 0.05, 0.3, 'square', 0.04, 50); }
-    else if (kind === 'combo') [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.07, 0.16, 'triangle', 0.07));
-    else if (kind === 'done') [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, i * 0.09, 0.22, 'triangle', 0.07));
-    else if (kind === 'partial') [392, 330, 262].forEach((f, i) => this.tone(f, i * 0.12, 0.25, 'triangle', 0.07));
+    const T = (f, st, d, ty, v, sl) => this.tone(f, st, d, ty, v, sl), p = this.pack;
+    if (p === 'meme') {
+      if (kind === 'hit') { T(1200, 0, .07, 'square', .05); T(1800, .06, .12, 'square', .05); }
+      else if (kind === 'miss') { this.noise(0, .45, .25, 400, 50); T(65, 0, .5, 'sine', .3, 38); } // vine boom
+      else if (kind === 'partial') { [293, 277, 261, 246].forEach((f, i) => T(f, i * .26, i === 3 ? .9 : .25, 'sawtooth', .07, i === 3 ? f * .8 : null)); } // sad trombone
+      else if (kind === 'combo') { for (let i = 0; i < 3; i++) { T(880, i * .12, .1, 'sawtooth', .06, 1400); T(660, i * .12, .1, 'square', .04, 1100); } }
+      else if (kind === 'done') { for (let i = 0; i < 4; i++) { T(554, i * .18, .16, 'sawtooth', .07); T(698, i * .18, .16, 'sawtooth', .06); T(831, i * .18, .16, 'sawtooth', .05); } } // airhorn
+    } else if (p === 'cartoon') {
+      if (kind === 'hit') T(300, 0, .22, 'sine', .12, 900); // boing
+      else if (kind === 'miss') { T(900, 0, .6, 'sine', .1, 120); T(120, .65, .15, 'square', .12, 60); this.noise(.65, .1, .15, 800, 100); } // whistle down, bonk
+      else if (kind === 'partial') { T(500, 0, .2, 'sine', .1, 400); T(400, .2, .2, 'sine', .1, 300); T(300, .4, .5, 'sine', .1, 150); } // wobbly oh no
+      else if (kind === 'combo') T(300, 0, .5, 'sine', .1, 1500); // slide whistle up
+      else if (kind === 'done') { [392, 523, 659, 784].forEach((f, i) => T(f, i * .09, .12, 'triangle', .1)); T(200, .45, .3, 'sine', .12, 700); T(1568, .75, .3, 'triangle', .08); }
+    } else if (p === 'arcade') {
+      if (kind === 'hit') { T(988, 0, .07, 'square', .05); T(1319, .07, .2, 'square', .05); } // coin
+      else if (kind === 'miss') [494, 466, 440, 415].forEach((f, i) => T(f, i * .08, .1, 'square', .06));
+      else if (kind === 'partial') [392, 330, 262, 196, 131].forEach((f, i) => T(f, i * .13, .13, 'square', .06));
+      else if (kind === 'combo') [523, 659, 784, 1047, 1319].forEach((f, i) => T(f, i * .05, .06, 'square', .05));
+      else if (kind === 'done') [523, 523, 523, 415, 466, 523, 466, 523].forEach((f, i) => T(f, i * .11, .1, 'square', .06)); // level clear
+    } else if (p === 'duck') {
+      const quack = (st, f = 520) => { T(f, st, .14, 'sawtooth', .09, f * .6); T(f * 1.5, st, .14, 'square', .03, f * .9); };
+      if (kind === 'hit') T(1500, 0, .09, 'sine', .08, 2200); // squeak
+      else if (kind === 'miss') { quack(0); quack(.2, 430); } // quack quack
+      else if (kind === 'partial') { quack(0, 600); quack(.2, 450); quack(.4, 300); }
+      else if (kind === 'combo') { T(400, 0, .18, 'sawtooth', .1, 300); T(600, .2, .2, 'sawtooth', .1, 450); } // honk honk
+      else if (kind === 'done') { [0, .15, .3, .45].forEach((st, i) => quack(st, 450 + i * 80)); T(1568, .65, .25, 'triangle', .07); }
+    } else {
+      if (kind === 'hit') { const f = 700 + Math.min(n, 10) * 40; T(f, 0, 0.09); T(f * 1.5, 0.07, 0.14); }
+      else if (kind === 'miss') { T(190, 0, 0.32, 'sawtooth', 0.07, 70); T(95, 0.05, 0.3, 'square', 0.04, 50); }
+      else if (kind === 'combo') [523, 659, 784, 1047].forEach((f, i) => T(f, i * 0.07, 0.16, 'triangle', 0.07));
+      else if (kind === 'done') [523, 659, 784, 1047, 1319].forEach((f, i) => T(f, i * 0.09, 0.22, 'triangle', 0.07));
+      else if (kind === 'partial') [392, 330, 262].forEach((f, i) => T(f, i * 0.12, 0.25, 'triangle', 0.07));
+    }
   },
 
   // ---- helpers ----

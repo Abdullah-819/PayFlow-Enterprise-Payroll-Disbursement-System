@@ -47,15 +47,21 @@ function openThemeMenu() {
   const m = document.createElement('div');
   m.id = 'theme-menu'; m.className = 'theme-menu';
   m.innerHTML = `<div class="tm-card" role="dialog" aria-label="Choose a colour theme">
-    <div class="tm-head"><h3>Colour themes</h3><span>Press 1-5 or use the arrows, Enter to keep, Esc to close</span></div>
+    <div class="tm-head"><h3>Colour themes</h3><span>Press 1-5 or the arrows to switch, Esc to close</span></div>
     ${PALETTES.map((p, i) => `<button class="pal-opt${p.id === cur ? ' on' : ''}" data-id="${p.id}">
       <kbd>${i + 1}</kbd><span class="pal-sw">${p.c.map(x => `<i style="background:${x}"></i>`).join('')}</span>
       <span class="pal-t"><b>${p.name}</b><small>${p.note}</small></span></button>`).join('')}
+    <div class="tm-head tm-sub"><h3>Sound effects</h3><span>Click one to hear it (hit, then miss)</span></div>
+    ${Object.entries(PayFX.PACKS).map(([id, k]) => `<button class="snd-opt${id === PayFX.pack ? ' on' : ''}" data-snd="${id}"><span class="snd-ic">&#9835;</span><span class="pal-t"><b>${k.name}</b><small>${k.note}</small></span></button>`).join('')}
     <div class="tm-foot"><button class="secondary" id="tm-dark">Toggle dark mode</button><button id="tm-close">Done</button></div></div>`;
   document.body.appendChild(m);
   m.addEventListener('click', e => {
-    const b = e.target.closest('.pal-opt');
-    if (b) setPalette(b.dataset.id);
+    const b = e.target.closest('.pal-opt'), sn = e.target.closest('.snd-opt');
+    if (sn) {
+      PayFX.setPack(sn.dataset.snd); PayFX.setSound(true);
+      m.querySelectorAll('.snd-opt').forEach(x => x.classList.toggle('on', x === sn));
+      PayFX.ping('hit'); setTimeout(() => PayFX.ping('miss'), 450); setTimeout(() => PayFX.ping('done'), 1500);
+    } else if (b) setPalette(b.dataset.id);
     else if (e.target === m || e.target.id === 'tm-close') closeThemeMenu();
     else if (e.target.id === 'tm-dark') setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });

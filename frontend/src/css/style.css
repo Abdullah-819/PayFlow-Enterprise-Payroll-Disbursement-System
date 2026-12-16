@@ -817,3 +817,8 @@ tr.row-shake { animation: shake .5s; }
 .pal-sw { display: flex; border-radius: 9px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.12); } .pal-sw i { width: 24px; height: 34px; display: block; }
 .pal-t { display: flex; flex-direction: column; } .pal-t b { font-size: .92rem; } .pal-t small { color: var(--muted); font-size: .75rem; }
 .tm-foot { display: flex; justify-content: space-between; margin-top: .4rem; }
+.tm-sub { margin-top: .5rem; }
+.snd-opt { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; background: var(--surface-2); color: var(--ink); border: 2px solid transparent; border-radius: 14px; padding: .45rem .7rem; box-shadow: none; cursor: pointer; }
+.snd-opt:hover { transform: none; filter: none; border-color: var(--line); } .snd-opt.on { border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring); }
+.snd-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand), var(--accent)); color: #fff; font-size: 1.1rem; }
+.tm-card { max-height: 92vh; overflow-y: auto; }
