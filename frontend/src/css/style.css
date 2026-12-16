@@ -350,3 +350,12 @@ th.sortable.desc::after { content: " \25BC"; font-size: .65em; }
 .delta { color: var(--muted); font-weight: 500; margin-left: .35rem; font-size: .75rem; }
 .jobs-scroll table { font-size: .86rem; }
 .jobs-scroll th, .jobs-scroll td { padding: .55rem .6rem; }
+
+/* Employee dialog */
+.emp-dialog { border: 1px solid var(--line); border-radius: 18px; padding: 1.6rem; width: min(520px, 92vw); background: var(--surface); color: var(--ink); box-shadow: 0 30px 80px rgba(60, 20, 110, .35); }
+.emp-dialog::backdrop { background: rgba(40, 20, 80, .45); backdrop-filter: blur(3px); }
+.emp-dialog h2 { margin: 0 0 1rem; }
+.fld { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .8rem; flex: 1; font-size: .82rem; color: var(--muted); font-weight: 600; }
+.fld input, .fld select { font-size: .95rem; color: var(--ink); font-weight: 400; }
+.fld-row { display: flex; gap: .8rem; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .4rem; }
