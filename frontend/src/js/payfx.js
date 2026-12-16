@@ -112,7 +112,7 @@ const PayFX = {
   toast(title, msg, kind = 'bad') {
     let box = document.getElementById('fx-toasts');
     if (!box) { box = this._el('div'); box.id = 'fx-toasts'; }
-    while (box.children.length >= 3) box.firstElementChild.remove();
+    while (box.children.length >= 2) box.firstElementChild.remove();
     const t = document.createElement('div');
     t.className = 'fx-toast ' + kind;
     t.setAttribute('role', kind === 'bad' ? 'alert' : 'status');

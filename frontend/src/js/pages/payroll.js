@@ -20,101 +20,112 @@ const PayrollPage = {
   WORKERS: 3,
 
   async render() {
-    const emps = await apiOrMock('/employees', MOCK.employees);
-    this.token++;
-    this.rows = emps.filter(e => e.status === 'Active').map(e => ({ ...e, ...calcPayroll(e), pay: 'Pending' }));
-    this.completed = 1; // stages 0..completed-1 are done
-    this.busy = false;
-    this.disb = false;
-    this.paidCount = 0;
-    this.paidAmount = 0;
+    const resume = this.resumeRetry && this.rows && this.failed && this.failed.length > 0;
+    this.resumeRetry = false;
     if (this.failRate === undefined) this.failRate = 0.2; // chance that a bank transfer fails (kept between runs)
-    this.failed = [];        // row indexes whose payment failed and still need a retry
-    this.healing = new Set(); // rows being retried after a failure
-    this.retrying = false;
-    this.combo = 0; this.bestCombo = 0;
-    this.calcDone = 0;
-    this.sel = null; // stage pinned by the user; null follows the current stage
-    this.stageInfo = [{ start: Date.now(), end: Date.now() }];
-    this._detailHtml = '';
-    this.startBalance = Budget.balance(); // the real company budget, not a demo number
-    this.balance = this.startBalance;
-    this.queue = [];
-    this.locked = false;
+    if (this.speed === undefined) this.speed = 3;          // simulation speed multiplier (kept between runs)
+    this.token++;
+    this._detailHtml = ''; this.sel = null;
+    this.busy = false; this.retrying = false; this.queue = []; this.locked = false; this.healing = new Set();
+    this._resume = !!resume;
+    if (resume) { // coming back from the Results page to retry the failed payments: keep the finished run
+      this.balance = Budget.balance();
+    } else {
+      const emps = await apiOrMock('/employees', MOCK.employees);
+      this.rows = emps.filter(e => e.status === 'Active').map(e => ({ ...e, ...calcPayroll(e), pay: 'Pending' }));
+      this.completed = 1; // stages 0..completed-1 are done
+      this.disb = false;
+      this.paidCount = 0;
+      this.paidAmount = 0;
+      this.failed = [];        // row indexes whose payment failed and still need a retry
+      this.combo = 0; this.bestCombo = 0;
+      this.calcDone = 0;
+      this.runStart = null;
+      this.stageInfo = [{ start: Date.now(), end: Date.now() }];
+      this.startBalance = Budget.balance(); // the real company budget, not a demo number
+      this.balance = this.startBalance;
+    }
+    const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
+    const tile = (r, i) => {
+      const st = r.pay === 'Paid' ? 'paid' : r.pay === 'Failed' ? 'failed' : 'pending';
+      const av = UI.avatar(r.name);
+      return `<div class="etile st-${st}${st === 'failed' ? ' row-miss' : ''}" id="r${i}" title="${UI.esc(r.name)} - ${UI.esc(r.department)}">
+        ${st === 'failed' ? av.replace('class="av"', 'class="av broken"') : av}
+        <div class="et-info"><div class="et-name">${UI.esc(r.name)}</div>
+          <div class="et-sub"><span id="pb${i}" class="et-state">${r.pay}</span><b id="n${i}">${r.pay === 'Pending' ? '' : UI.money(r.net)}</b></div>
+          <div class="row-err" id="re${i}">${UI.esc(r.reason || '')}</div></div>
+        <div class="et-bar"><i id="rb${i}" style="width:${r.pay === 'Paid' ? 100 : 0}%"></i></div></div>`;
+    };
     return `
-      ${UI.header('Payroll Run', 'Calculate, approve and disburse this month\'s salaries')}
+      <div class="run-page">
+      <div class="run-bar">
+        <div class="rb-title"><h1>Payroll Run</h1><p>Calculate, approve and disburse this month's salaries</p></div>
+        <div class="rb-controls">
+          <label class="fail-pick" title="Chance that each bank transfer fails (simulation)">Failure rate
+            <select id="fail-rate">${opts([[0, 'None'], [0.1, 'Low 10%'], [0.2, 'Medium 20%'], [0.35, 'High 35%']], this.failRate)}</select></label>
+          <label class="fail-pick" title="How fast the simulation runs">Speed
+            <select id="speed">${opts([[1, 'Realistic 1x'], [3, 'Fast 3x'], [10, 'Turbo 10x']], this.speed)}</select></label>
+          <button id="snd" class="chip-btn" type="button"></button>
+          <button id="reset" class="secondary">${UI.icon('reset').replace('<svg', '<svg width="15" height="15" style="vertical-align:-2px;margin-right:.35rem;stroke:currentColor"')}New run</button>
+          <button id="retry" class="retry-btn" hidden></button>
+          <button id="adv" class="adv-btn"></button>
+        </div>
+      </div>
       ${Budget.isSet() ? '' : '<div class="note warn">' + UI.icon('info') + '<span>The company budget is not set, so salaries have nothing to be paid from.<a href="#/budget">Set the budget</a></span></div>'}
-      <div class="bento">
-      <div class="card pipeline-card c12">
-        <div class="pl-head"><h2>Payroll pipeline</h2><span class="muted" id="pl-state"></span></div>
-        <div class="pipeline" id="pl-pipe">
-          <div class="pl-track"><div class="pl-fill" id="pl-fill"><i class="pk"></i><i class="pk"></i><i class="pk"></i></div></div>
-          ${this.stages.map((s, i) => `
-            <div class="pl-node" id="pl-n${i}" role="button" tabindex="0" data-stage="${i}" aria-label="${s.name}: show details">
-              <div class="pl-dot"><span class="pl-ring"></span>
-                <span class="pl-arcwrap"><svg viewBox="0 0 72 72"><circle class="arc-bg" cx="36" cy="36" r="33"/><circle class="arc-fg" id="pl-a${i}" cx="36" cy="36" r="33" pathLength="100" stroke-dasharray="0 100"/></svg></span>
-                ${UI.icon(s.icon)}<span class="pl-check">${UI.icon('check')}</span></div>
-              <div class="pl-name">${s.name}</div><div class="pl-sub" id="pl-s${i}">${s.sub}</div>
-            </div>`).join('')}
+      <div class="run-grid">
+        <div class="card pipeline-card run-pipe">
+          <div class="pl-head"><h2>Payroll pipeline</h2><div class="pl-ov"><span class="muted" id="pl-state"></span><b id="ov-pct">0%</b></div></div>
+          <div class="progress thin ov-track"><div class="progress-bar" id="ov-bar"></div></div>
+          <div class="pipeline" id="pl-pipe">
+            <div class="pl-track"><div class="pl-fill" id="pl-fill"><i class="pk"></i><i class="pk"></i><i class="pk"></i></div></div>
+            ${this.stages.map((s, i) => `
+              <div class="pl-node" id="pl-n${i}" role="button" tabindex="0" data-stage="${i}" aria-label="${s.name}: show details">
+                <div class="pl-dot"><span class="pl-ring"></span>
+                  <span class="pl-arcwrap"><svg viewBox="0 0 72 72"><circle class="arc-bg" cx="36" cy="36" r="33"/><circle class="arc-fg" id="pl-a${i}" cx="36" cy="36" r="33" pathLength="100" stroke-dasharray="0 100"/></svg></span>
+                  ${UI.icon(s.icon)}<span class="pl-check">${UI.icon('check')}</span></div>
+                <div class="pl-name">${s.name}</div><div class="pl-sub" id="pl-s${i}">${s.sub}</div>
+              </div>`).join('')}
+          </div>
+          <div class="pl-detail" id="pl-detail" aria-live="polite"></div>
+          <span class="msg" id="run-msg"></span>
         </div>
-        <div class="pl-detail" id="pl-detail" aria-live="polite"></div>
-        <div class="overall">
-          <div class="overall-top"><span>Overall progress</span><b id="ov-pct">0%</b></div>
-          <div class="progress"><div class="progress-bar" id="ov-bar"></div></div>
+
+        <div class="card wall-card">
+          <div class="tile-title"><h2>Employees <span class="muted" style="font-weight:400">&middot; ${this.rows.length}</span></h2><div class="wall-legend" id="wall-legend"></div></div>
+          <div class="wall" id="pay-scroll">${this.rows.map(tile).join('')}</div>
         </div>
-      </div>
-      ${UI.stat('Gross payroll', '\u2014', 'money', 'sky', 'before deductions', 'c3', 't-gross')}
-      ${UI.stat('Total deductions', '\u2014', 'minus', 'amber', 'tax + provident fund', 'c3', 't-ded')}
-      ${UI.stat('Net payable', '\u2014', 'send', 'indigo', 'to be disbursed', 'c3', 't-net')}
-      ${UI.stat('Disbursed so far', '\u2014', 'check', 'green', 'paid by the worker pool', 'c3', 't-paid')}
-      <div class="card pool c8" id="pool">
-        <div class="pool-head">
-          <h2>Worker pool <span class="muted" style="font-weight:400">&middot; ${this.WORKERS} threads processing payments in parallel</span></h2>
-          <div class="pool-meta">
-            <span class="lock-chip free" id="lock-chip">${UI.icon('lock')}<span id="lock-text">Mutex: free</span></span>
-            <span class="muted">Queue: <b id="q-count" style="color:var(--ink)">${this.rows.length}</b></span>
+
+        <div class="card pool" id="pool">
+          <div class="pool-head">
+            <h2>Worker pool <span class="muted" style="font-weight:400">&middot; ${this.WORKERS} threads</span></h2>
+            <div class="pool-meta">
+              <span class="lock-chip free" id="lock-chip">${UI.icon('lock')}<span id="lock-text">Mutex: free</span></span>
+              <span class="muted">Queue <b id="q-count" style="color:var(--ink)">${this.rows.length}</b></span>
+            </div>
+          </div>
+          <div class="lanes">
+            ${Array.from({ length: this.WORKERS }, (_, w) => `
+              <div class="lane idle" id="ln${w}">
+                <div class="lane-top"><b>Worker ${w + 1}</b><span class="lane-task" id="lt${w}">Idle</span></div>
+                <div class="progress thin"><div class="progress-bar" id="lb${w}"></div></div>
+              </div>`).join('')}
+          </div>
+          <div class="hud" id="hud">
+            <div class="sr-ring" title="Success rate"><svg viewBox="0 0 36 36"><circle class="dn-bg" cx="18" cy="18" r="15.9155"/><circle class="dn-fg" id="dn-fg" cx="18" cy="18" r="15.9155" stroke-dasharray="0 100"/></svg><b id="dn-pct">&ndash;</b></div>
+            <div class="hud-item ok"><span>Hits</span><b id="hud-hit">0</b></div>
+            <div class="hud-item bad"><span>Misses</span><b id="hud-miss">0</b></div>
+            <div class="hud-item combo"><span>Combo &middot; best <i id="hud-best">0</i></span><b id="hud-combo">0</b></div>
+            <div class="hud-item paid"><span>Paid out</span><b id="hud-amt">Rs 0</b></div>
+            <span class="combo-banner" id="combo-banner"></span>
+          </div>
+          <div class="balance">
+            <div class="overall-top"><span>Company account balance</span><b id="bal">${UI.money(this.balance)}</b></div>
+            <div class="progress"><div class="progress-bar bal-bar" id="bal-bar" style="width:${this.startBalance ? Math.max(0, this.balance / this.startBalance * 100) : 0}%"></div></div>
           </div>
         </div>
-        <div class="lanes">
-          ${Array.from({ length: this.WORKERS }, (_, w) => `
-            <div class="lane idle" id="ln${w}">
-              <div class="lane-top"><b>Worker ${w + 1}</b><span class="lane-task" id="lt${w}">Idle</span></div>
-              <div class="progress thin"><div class="progress-bar" id="lb${w}"></div></div>
-            </div>`).join('')}
-        </div>
-        <div class="hud" id="hud">
-          <div class="sr-ring" title="Success rate"><svg viewBox="0 0 36 36"><circle class="dn-bg" cx="18" cy="18" r="15.9155"/><circle class="dn-fg" id="dn-fg" cx="18" cy="18" r="15.9155" stroke-dasharray="0 100"/></svg><b id="dn-pct">&ndash;</b></div>
-          <div class="hud-item ok"><span>Hits</span><b id="hud-hit">0</b></div>
-          <div class="hud-item bad"><span>Misses</span><b id="hud-miss">0</b></div>
-          <div class="hud-item combo"><span>Combo</span><b id="hud-combo">0</b></div>
-          <div class="hud-item"><span>Best combo</span><b id="hud-best">0</b></div>
-          <span class="combo-banner" id="combo-banner"></span>
-        </div>
-        <div class="balance">
-          <div class="overall-top"><span>Company account balance (shared resource)</span><b id="bal">${UI.money(this.startBalance)}</b></div>
-          <div class="progress"><div class="progress-bar bal-bar" id="bal-bar" style="width:100%"></div></div>
-        </div>
+
+        <div class="card tl-tile"><div class="tile-title"><h2>Activity timeline</h2></div><div class="timeline" id="timeline"></div></div>
       </div>
-      <div class="card tl-tile c4 r2"><div class="tile-title"><h2>Activity timeline</h2></div><div class="timeline" id="timeline"></div></div>
-        <div class="card c8">
-          <div class="run-actions">
-            <button id="adv"></button>
-            <button id="reset" class="secondary">${UI.icon('reset').replace('<svg', '<svg width="15" height="15" style="vertical-align:-2px;margin-right:.35rem;stroke:currentColor"')}New run</button>
-            <button id="retry" class="retry-btn" hidden></button>
-            <label class="fail-pick" title="Chance that each bank transfer fails (simulation)">Failure rate
-              <select id="fail-rate">${[[0, 'None'], [0.1, 'Low 10%'], [0.2, 'Medium 20%'], [0.35, 'High 35%']].map(([v, l]) => `<option value="${v}" ${v === this.failRate ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-            <button id="snd" class="chip-btn" type="button"></button>
-            <span class="msg" id="run-msg"></span>
-          </div>
-          <div class="table-wrap pay-scroll" id="pay-scroll"><table>
-            <thead><tr><th>Employee</th><th class="num">Gross</th><th class="num">Tax</th><th class="num">PF</th><th class="num">Net</th><th>Payment</th></tr></thead>
-            <tbody>${this.rows.map((r, i) => `
-              <tr id="r${i}"><td><div class="person">${UI.avatar(r.name)}<div>${UI.esc(r.name)}<div class="row-err" id="re${i}"></div></div></div></td>
-              <td class="num" id="g${i}">&mdash;</td><td class="num" id="x${i}">&mdash;</td><td class="num" id="f${i}">&mdash;</td><td class="num" id="n${i}">&mdash;</td>
-              <td><span id="pb${i}">${UI.statusBadge('Pending')}</span><div class="mini"><div class="mini-bar" id="rb${i}"></div></div></td></tr>`).join('')}
-            </tbody>
-          </table></div>
-        </div>
       </div>`;
   },
 
@@ -122,11 +133,12 @@ const PayrollPage = {
   $(id) { return document.getElementById(id); },
   wait(ms) {
     const t = this.token;
-    return new Promise(r => setTimeout(() => r(t === this.token && !!this.$('pl-fill')), ms));
+    return new Promise(r => setTimeout(() => r(t === this.token && !!this.$('pl-fill')), Math.max(0, ms / (this.speed || 1))));
   },
   tween(id, from, to, ms = 800, fmt = UI.money) {
     const el = this.$(id);
     if (!el) return;
+    ms = Math.max(150, ms / (this.speed || 1));
     let t0 = null, done = false;
     const step = now => {
       if (done) return;
@@ -147,11 +159,14 @@ const PayrollPage = {
     box.prepend(el);
   },
   setPay(i, status) {
-    const el = this.$('pb' + i);
-    if (!el) return;
+    const tile = this.$('r' + i), el = this.$('pb' + i);
+    if (!tile || !el) return;
     this.rows[i].pay = status;
-    el.innerHTML = UI.statusBadge(status);
-    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    const st = { Paid: 'paid', Failed: 'failed', Processing: 'processing', Retrying: 'processing' }[status] || 'pending';
+    tile.className = tile.className.replace(/\bst-\w+/g, '').trim() + ' st-' + st;
+    el.textContent = status;
+    PayFX.restart(el, 'pop');
+    if (status === 'Paid' || status === 'Failed') this.updateLegend();
   },
   setBar(i, pct) { const b = this.$('rb' + i); if (b) b.style.width = pct + '%'; },
 
@@ -197,7 +212,7 @@ const PayrollPage = {
     if (i === 1) return this.calcDone / n;
     if (i === 4) return (this.paidCount + this.failed.length) / n;
     const st = this.stageInfo[i];
-    return st && st.start ? Math.min(1, (Date.now() - st.start) / 1500) : 0;
+    return st && st.start ? Math.min(1, (Date.now() - st.start) / (1500 / (this.speed || 1))) : 0;
   },
   paintArcs() {
     this.stages.forEach((_, i) => {
@@ -235,7 +250,7 @@ const PayrollPage = {
     const html = `<div class="pld-main"><div class="pld-ic">${UI.icon(s.icon)}</div><div>
         <div class="pld-title"><h3>Step ${i + 1}: ${s.name}</h3>${UI.badge(label, kind)}</div>
         <p>${s.desc}</p>
-        <div class="pld-os"><b>OS: process state ${s.os}</b><span>${s.osDesc}</span></div>
+        <div class="pld-os" title="${UI.esc(s.osDesc)}"><b>OS: process state ${s.os}</b><span>${s.osDesc}</span></div>
         <div class="pld-time">${timing}</div></div></div>
       <div class="pld-metrics">${this.detailMetrics(i).map(([k, v]) => `<div class="pld-m"><span>${k}</span><b>${UI.esc(String(v))}</b></div>`).join('')}</div>`;
     this.stages.forEach((_, k) => { const nd = this.$('pl-n' + k); if (nd) nd.classList.toggle('sel', k === i); });
@@ -261,12 +276,22 @@ const PayrollPage = {
     if (!this.$('hud-hit')) return;
     const hits = this.paidCount, miss = this.failed.length, done = hits + miss;
     const set = (id, v) => { const e = this.$(id); if (e && e.textContent !== String(v)) { e.textContent = v; PayFX.restart(e, 'pop'); } };
+    const amt = this.$('hud-amt'); if (amt) amt.textContent = UI.money(this.paidAmount);
+    this.updateLegend();
     set('hud-hit', hits); set('hud-miss', miss); set('hud-combo', this.combo); set('hud-best', this.bestCombo);
     const rate = done ? Math.round(hits / done * 100) : 0;
     const fg = this.$('dn-fg');
     fg.setAttribute('stroke-dasharray', rate + ' 100');
     fg.setAttribute('class', 'dn-fg ' + (!done ? '' : rate >= 85 ? 'good' : rate >= 60 ? 'mid' : 'low'));
     this.$('dn-pct').textContent = done ? rate + '%' : '\u2013';
+  },
+  updateLegend() {
+    const lg = this.$('wall-legend');
+    if (!lg) return;
+    const c = { Pending: 0, Processing: 0, Paid: 0, Failed: 0 };
+    this.rows.forEach(r => { c[r.pay === 'Retrying' ? 'Processing' : r.pay] = (c[r.pay === 'Retrying' ? 'Processing' : r.pay] || 0) + 1; });
+    const html = `<span class="lg paid">${c.Paid} paid</span><span class="lg proc">${c.Processing} working</span><span class="lg pend">${c.Pending} pending</span><span class="lg fail">${c.Failed} failed</span>`;
+    if (lg.dataset.h !== html) { lg.dataset.h = html; lg.innerHTML = html; }
   },
   banner(text, kind) {
     const b = this.$('combo-banner');
@@ -306,20 +331,19 @@ const PayrollPage = {
 
   // ---------- stage actions ----------
   async runCalculation() {
-    this.log(`Calculation started for ${this.rows.length} employees`);
-    for (let i = 0; i < this.rows.length; i++) {
-      if (!await this.wait(300)) return false;
+    const n = this.rows.length;
+    this.log(`Calculation started for ${n} employees`);
+    const gap = Math.min(300, 2400 / n); // long payrolls get a shorter per-employee pause so the step stays quick
+    const every = n > 12 ? Math.ceil(n / 4) : 1;
+    for (let i = 0; i < n; i++) {
+      if (!await this.wait(gap)) return false;
       const r = this.rows[i];
-      this.tween('g' + i, 0, r.gross, 600); this.tween('x' + i, 0, r.tax, 600);
-      this.tween('f' + i, 0, r.pf, 600); this.tween('n' + i, 0, r.net, 600);
-      const tr = this.$('r' + i); tr.classList.remove('flash'); void tr.offsetWidth; tr.classList.add('flash');
+      this.tween('n' + i, 0, r.net, 500);
+      const tile = this.$('r' + i); PayFX.restart(tile, 'flash');
       this.calcDone++;
-      this.log(`Calculated payslip for ${r.name}`);
+      if (every === 1 || (i + 1) % every === 0 || i === n - 1) this.log(every === 1 ? `Calculated payslip for ${r.name}` : `Calculated ${i + 1} of ${n} payslips`);
       this.paintArcs(); this.paintDetail();
     }
-    const sum = k => this.rows.reduce((a, r) => a + r[k], 0);
-    this.tween('t-gross', 0, sum('gross'), 1000); this.tween('t-ded', 0, sum('deductions'), 1000);
-    this.tween('t-net', 0, sum('net'), 1000); this.$('t-paid').textContent = UI.money(0);
     this.log('Calculation complete', 'ok');
     return true;
   },
@@ -352,6 +376,7 @@ const PayrollPage = {
       const i = this.queue.shift();
       this.setQueue();
       const r = this.rows[i];
+      r.attempts = (r.attempts || 0) + 1;
       this.setLane(w, r.name, 'active');
       this.setPay(i, this.healing.has(i) ? 'Retrying' : 'Processing');
       this.reveal(i);
@@ -366,6 +391,7 @@ const PayrollPage = {
         const reason = this.REASONS[Math.floor(Math.random() * this.REASONS.length)];
         this.setLane(w, r.name + ' - transfer failed', 'failed');
         this.failed.push(i);
+        r.reason = reason;
         this.setPay(i, 'Failed');
         this.onMiss(i, r, reason);
         this.log(`Worker ${w + 1}: payment to ${r.name} failed (${reason})`, 'bad');
@@ -391,9 +417,10 @@ const PayrollPage = {
       this.locked = false;
       this.setLock(null);
       // ---- end critical section ----
+      r.reason = '';
       this.setPay(i, 'Paid');
+      this.$('n' + i).textContent = UI.money(r.net);
       this.paidCount++; this.paidAmount += r.net;
-      this.tween('t-paid', this.paidAmount - r.net, this.paidAmount, 500);
       this.log(`Worker ${w + 1} paid ${UI.money(r.net)} to ${r.name}`, 'ok');
       this.onHit(i, r);
       this.draw();
@@ -461,6 +488,39 @@ const PayrollPage = {
     this.finishRun();
     this.draw();
     this.$('run-msg').textContent = this.summary();
+    this.landOnResults();
+  },
+
+  // ---------- hand-off to the Results page ----------
+  snapshot() {
+    return {
+      at: new Date().toISOString(), startedAt: this.runStart || Date.now(), finishedAt: Date.now(),
+      startBalance: this.startBalance, endBalance: Budget.balance(), failRate: this.failRate,
+      rows: this.rows.map(r => ({ name: r.name, department: r.department, designation: r.designation, gross: r.gross, tax: r.tax, pf: r.pf,
+        net: r.net, pay: r.pay, reason: r.reason || '', attempts: r.attempts || 0 })),
+    };
+  },
+  saveRun() {
+    this.lastRun = this.snapshot();
+    try { localStorage.setItem('payflow.lastRun', JSON.stringify(this.lastRun)); } catch { /* storage is optional */ }
+  },
+  landOnResults() {
+    this.saveRun();
+    const n = this.rows.length, f = this.failed.length, rate = Math.round(this.paidCount / n * 100);
+    const ov = document.createElement('div');
+    ov.className = 'land ' + (f ? 'warn' : 'ok');
+    ov.innerHTML = `<div class="land-wipe"></div>
+      <div class="land-card">
+        <div class="land-badge"><svg class="land-ring" viewBox="0 0 120 120"><circle class="lr-bg" cx="60" cy="60" r="52"/><circle class="lr-fg" cx="60" cy="60" r="52" pathLength="100" style="--rate:${rate}"/></svg>
+          <div class="land-ic">${UI.icon(f ? 'x' : 'check')}</div></div>
+        <h2>${f ? 'Run finished with failures' : 'Payroll complete'}</h2>
+        <p>${this.paidCount} of ${n} salaries paid${f ? ' &middot; ' + f + ' failed' : ''}</p>
+        <span class="land-sub">Preparing your report</span>
+      </div>`;
+    document.body.appendChild(ov);
+    setTimeout(() => { location.hash = '#/results'; }, 1700);
+    setTimeout(() => ov.classList.add('out'), 1900);
+    setTimeout(() => ov.remove(), 2700);
   },
   celebrate() {
     const wrap = document.createElement('div');
@@ -486,6 +546,7 @@ const PayrollPage = {
     this.busy = true;
     this.sel = null;
     this.stageInfo[idx] = { start: Date.now() };
+    if (!this.runStart) this.runStart = Date.now();
     this.draw();
     let ok = true;
     if (idx === 1) ok = await this.runCalculation();
@@ -505,6 +566,7 @@ const PayrollPage = {
     this.stageDone(idx);
     this.draw();
     this.$('run-msg').textContent = this.completed >= 5 ? this.summary() : '';
+    if (this.completed >= 5) this.landOnResults();
   },
 
   mount() {
@@ -526,11 +588,13 @@ const PayrollPage = {
     this.$('reset').addEventListener('click', () => renderRoute());
     this.$('retry').addEventListener('click', () => this.retryFailed());
     this.$('fail-rate').addEventListener('change', e => { this.failRate = Number(e.target.value); });
+    this.$('speed').addEventListener('change', e => { this.speed = Number(e.target.value); });
     const snd = this.$('snd');
     const paintSnd = () => { snd.textContent = 'Sound: ' + (PayFX.sound ? 'on' : 'off'); };
     snd.addEventListener('click', () => { PayFX.setSound(!PayFX.sound); paintSnd(); PayFX.ping('hit'); });
     paintSnd();
-    this.log(`Payroll run created for ${this.rows.length} active employees`);
+    this.log(this._resume ? 'Retrying the failed payments' : `Payroll run created for ${this.rows.length} active employees`);
     this.draw();
+    if (this._resume) { this._resume = false; setTimeout(() => this.retryFailed(), 700); }
   },
 };
