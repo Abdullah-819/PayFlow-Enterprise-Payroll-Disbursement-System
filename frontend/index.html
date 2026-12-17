@@ -1,54 +1,119 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PayFlow Dashboard</title>
-  <link rel="stylesheet" href="src/css/style.css?v=20261228">
-</head>
-<body>
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9.2 9.5 12 10.5s5 1.9 5 4-2.2 3-5 3-5-1.1-5-3"/></svg></div>
-      <div><div class="brand-name">PayFlow</div><div class="brand-sub">Payroll System</div></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PayFlow Dashboard</title>
+    <link rel="stylesheet" href="src/css/style.css?v=20261229" />
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9.2 9.5 12 10.5s5 1.9 5 4-2.2 3-5 3-5-1.1-5-3"
+            />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">PayFlow</div>
+          <div class="brand-sub">Payroll System</div>
+        </div>
+      </div>
+      <div class="nav-label">Menu</div>
+      <nav id="nav"></nav>
+      <div class="devs">
+        <div class="nav-label">Who are behind this app</div>
+        <div class="dev">
+          <span
+            class="av"
+            style="background: linear-gradient(135deg, #964734, #c9775f)"
+            >MA</span
+          >
+          <div><b>Mehak Arshad</b><small>Figma Designer, UI/UX</small></div>
+        </div>
+        <div class="dev">
+          <span
+            class="av"
+            style="background: linear-gradient(135deg, #024950, #0fa4af)"
+            >AR</span
+          >
+          <div><b>Abdullah Rana</b><small>Full Stack Engineer</small></div>
+        </div>
+        <div class="dev">
+          <span
+            class="av"
+            style="background: linear-gradient(135deg, #3b5bb5, #5680e9)"
+            >AA</span
+          >
+          <div><b>Ahmad Ali</b><small>Frontend Developer</small></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <div class="status" id="status-box">
+          <span class="dot"></span
+          ><span>Backend: <strong id="status">checking...</strong></span>
+        </div>
+      </div>
+    </aside>
+    <div class="content">
+      <header class="topbar">
+        <span class="date" id="today"></span>
+        <a class="bal-chip" href="#/budget" title="Company account balance"
+          >Balance <b id="top-bal">Not set</b></a
+        >
+        <button
+          class="icon-btn secondary"
+          id="pal-btn"
+          title="Colour themes (Ctrl+T)"
+          aria-label="Colour themes"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="8" cy="10" r="1.2" />
+            <circle cx="12" cy="7.5" r="1.2" />
+            <circle cx="16" cy="10" r="1.2" />
+            <path d="M12 21c-1.5 0-2-1-2-2 0-2 3-2 3-4" />
+          </svg>
+        </button>
+        <button
+          class="icon-btn secondary"
+          id="theme-btn"
+          title="Toggle dark mode"
+          aria-label="Toggle dark mode"
+        ></button>
+      </header>
+      <main id="view"></main>
     </div>
-    <div class="nav-label">Menu</div>
-    <nav id="nav"></nav>
-    <div class="devs">
-      <div class="nav-label">Developers</div>
-      <div class="dev"><span class="av" style="background:linear-gradient(135deg,#964734,#c9775f)">MA</span><div><b>Mehak Arshad</b><small>Figma Designer, UI/UX</small></div></div>
-      <div class="dev"><span class="av" style="background:linear-gradient(135deg,#024950,#0FA4AF)">AR</span><div><b>Abdullah Rana</b><small>Full Stack Engineer</small></div></div>
-      <div class="dev"><span class="av" style="background:linear-gradient(135deg,#3b5bb5,#5680E9)">AA</span><div><b>Ahmad Ali</b><small>Frontend Developer</small></div></div>
-    </div>
-    <div class="sidebar-foot">
-      <div class="status" id="status-box"><span class="dot"></span><span>Backend: <strong id="status">checking...</strong></span></div>
-    </div>
-  </aside>
-  <div class="content">
-    <header class="topbar">
-      <span class="date" id="today"></span>
-      <a class="bal-chip" href="#/budget" title="Company account balance">Balance <b id="top-bal">Not set</b></a>
-      <button class="icon-btn secondary" id="pal-btn" title="Colour themes (Ctrl+T)" aria-label="Colour themes"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2 0-2 3-2 3-4"/></svg></button>
-      <button class="icon-btn secondary" id="theme-btn" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
-    </header>
-    <main id="view"></main>
-  </div>
 
-  <script src="src/js/api.js?v=20261228"></script>
-  <script src="src/js/mock.js?v=20261228"></script>
-  <script src="src/js/ui.js?v=20261228"></script>
-  <script src="src/js/budget.js?v=20261228"></script>
-  <script src="src/js/pages/dashboard.js?v=20261228"></script>
-  <script src="src/js/pages/employees.js?v=20261228"></script>
-  <script src="src/js/pages/budget.js?v=20261228"></script>
-  <script src="src/js/payfx.js?v=20261228"></script>
-  <script src="src/js/pages/payroll.js?v=20261228"></script>
-  <script src="src/js/pages/results.js?v=20261228"></script>
-  <script src="src/js/pages/pipeline.js?v=20261228"></script>
-  <script src="src/js/pages/payslips.js?v=20261228"></script>
-  <script src="src/js/workload.js?v=20261228"></script>
-  <script src="src/js/pages/oslab.js?v=20261228"></script>
-  <script src="src/js/router.js?v=20261228"></script>
-  <script src="src/js/app.js?v=20261228"></script>
-</body>
+    <script src="src/js/api.js?v=20261229"></script>
+    <script src="src/js/mock.js?v=20261229"></script>
+    <script src="src/js/ui.js?v=20261229"></script>
+    <script src="src/js/budget.js?v=20261229"></script>
+    <script src="src/js/pages/dashboard.js?v=20261229"></script>
+    <script src="src/js/pages/employees.js?v=20261229"></script>
+    <script src="src/js/pages/budget.js?v=20261229"></script>
+    <script src="src/js/payfx.js?v=20261229"></script>
+    <script src="src/js/pages/payroll.js?v=20261229"></script>
+    <script src="src/js/pages/results.js?v=20261229"></script>
+    <script src="src/js/pages/pipeline.js?v=20261229"></script>
+    <script src="src/js/pages/payslips.js?v=20261229"></script>
+    <script src="src/js/workload.js?v=20261229"></script>
+    <script src="src/js/pages/oslab.js?v=20261229"></script>
+    <script src="src/js/router.js?v=20261229"></script>
+    <script src="src/js/app.js?v=20261229"></script>
+  </body>
 </html>

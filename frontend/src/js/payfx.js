@@ -26,6 +26,7 @@ const PayFX = {
     } catch { /* audio is optional */ }
   },
   pack: ['classic','meme','cartoon','arcade','duck'].includes(localStorage.getItem('payflow.pack')) ? localStorage.getItem('payflow.pack') : 'classic',
+  setPack(id) { this.pack = id; localStorage.setItem('payflow.pack', id); },
   noise(start, dur, vol = 0.08, from = 3000, to = 300) { // filtered white noise: booms, scratches, whooshes
     if (!this.sound) return;
     try {
