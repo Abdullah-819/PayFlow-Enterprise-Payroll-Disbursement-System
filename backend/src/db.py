@@ -31,5 +31,5 @@ def get_db():
 
 
 def init_db():
-    from src.models import employee, payslip  # noqa: F401  (register tables)
+    from src.models import budget, employee, payslip  # noqa: F401  (register tables)
     Base.metadata.create_all(engine)

@@ -13,7 +13,7 @@ def client(monkeypatch):
     from sqlalchemy.pool import StaticPool
 
     eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    from src.models import employee, payslip  # noqa: F401
+    from src.models import budget, employee, payslip  # noqa: F401
     Base.metadata.create_all(eng)
     Session = sessionmaker(bind=eng, expire_on_commit=False)
     with Session() as db:

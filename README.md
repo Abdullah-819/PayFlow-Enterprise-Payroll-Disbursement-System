@@ -87,3 +87,14 @@ backend/src/
 ```
 
 The frontend dashboard visualizes these concepts live. The scheduler Gantt chart and the worker pool with its mutex are already shown; thread queues, memory pages and the remaining concepts are planned.
+
+## Payroll run on the backend
+
+The disbursement is executed by the FastAPI backend, so the OS concepts are real, not drawn:
+
+- `POST /api/runs` starts a run (one pending payment per active employee, net pay worked out by the server).
+- `POST /api/runs/{id}/pay/{employee_id}` is called by the three frontend workers at the same time. FastAPI serves it on a thread pool, and the balance update runs inside a real `threading.Lock` (`src/services/ledger.py`), so the shared company balance stays exact. A bank rejection moves no money; retries fail less often.
+- `/api/budget` (+ `/deposit`, `/withdraw`) keeps the company account and an append-only ledger in the database. The browser falls back to localStorage only when the backend is offline.
+- `GET /api/sync/race-demo?use_lock=false` runs real threads on a shared counter: without the mutex updates are lost (a race condition), with it the total is exact. It is shown on the OS Lab page.
+
+Tests: `cd backend && .\venv\Scripts\python.exe -m pytest` (67 pass, including three threads paying at once).

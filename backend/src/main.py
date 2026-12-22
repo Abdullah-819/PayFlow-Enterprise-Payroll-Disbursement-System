@@ -5,8 +5,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.config.settings import settings
 from src.db import SessionLocal, init_db
+from src.routes.budget import router as budget_router
 from src.routes.employees import router as employees_router
 from src.routes.payroll import router as payroll_router
+from src.routes.runs import router as runs_router
 from src.routes.scheduler import router as scheduler_router
 from src.seed import seed_if_empty
 
@@ -31,6 +33,8 @@ app.add_middleware(
 app.include_router(scheduler_router)
 app.include_router(employees_router)
 app.include_router(payroll_router)
+app.include_router(budget_router)
+app.include_router(runs_router)
 
 
 @app.get("/api/health")
