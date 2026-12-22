@@ -25,7 +25,7 @@ const PayrollPage = {
     this.rows = emps.filter(e => e.status === 'Active').map(e => ({ ...e, ...calcPayroll(e), pay: 'Pending' }));
     this.completed = 1; // stages 0..completed-1 are done
     this.busy = false; this.retrying = false; this.queue = []; this.locked = false; this.healing = new Set();
-    this.disb = false;
+    this.disb = false; this.remoteRun = null;
     this.paidCount = 0;
     this.paidAmount = 0;
     this.failed = [];        // row indexes whose payment failed and still need a retry
@@ -418,9 +418,14 @@ const PayrollPage = {
         this.setBar(i, pct); this.setLaneBar(w, pct);
         if (!await this.wait(60)) return false;
       }
+      // With the backend online, the server decides: it may reject the transfer, otherwise it debits the balance
+      // inside its own mutex. Offline, the same decision is made here.
+      let srv = null;
+      if (this.remoteRun) { try { srv = await apiPost(`/runs/${this.remoteRun}/pay/${r.id}`, { worker: w }); } catch { srv = null; } }
+      const rejected = srv ? srv.payment.status === 'Failed' : Math.random() < (this.retrying ? this.failRate / 3 : this.failRate);
       // The bank may reject the transfer. That happens before the shared balance is touched, so no lock is needed.
-      if (Math.random() < (this.retrying ? this.failRate / 3 : this.failRate)) {
-        const reason = this.REASONS[Math.floor(Math.random() * this.REASONS.length)];
+      if (rejected) {
+        const reason = srv ? srv.payment.reason : this.REASONS[Math.floor(Math.random() * this.REASONS.length)];
         this.workerBusyMs[w] += Date.now() - t0; this.laneJob[w] = null; this.workerDone[w]++;
         this.emit('miss', { w, i });
         this.setLane(w, r.name + ' - transfer failed', 'failed');
@@ -445,7 +450,8 @@ const PayrollPage = {
       this.setLane(w, r.name + ' - updating balance', 'locked');
       if (!await this.wait(450)) return false;
       const before = this.balance;
-      Budget.pay(r.name, r.net); // real deduction: recorded in the Budget ledger and shown on the Dashboard
+      if (srv) Budget.applyServerBalance(srv.balance); // the server already debited and logged this payment
+      else Budget.pay(r.name, r.net); // offline: deduct locally
       this.balance = Budget.balance();
       this.tween('bal', before, this.balance, 400);
       this.$('bal-bar').style.width = (this.startBalance ? Math.max(0, this.balance / this.startBalance * 100) : 0) + '%';
@@ -481,6 +487,12 @@ const PayrollPage = {
   },
   async runDisbursement() {
     this.disb = true;
+    this.remoteRun = null;
+    try { // the backend runs the payments: real threads, a real mutex on the balance, every payment stored
+      const run = await apiPost('/runs', { failure_rate: this.failRate, workers: this.WORKERS });
+      this.remoteRun = run.id;
+      this.log(`Backend run #${run.id} created: payments are processed by the server`, 'ok');
+    } catch (e) { this.log('Backend unavailable: running the disbursement in the browser', 'warn'); }
     this.failed = [];
     this.queue = this.rows.map((_, i) => i);
     this.$('pool').classList.add('live');
@@ -491,6 +503,9 @@ const PayrollPage = {
     return true;
   },
   finishRun() {
+    if (this.remoteRun && !this.failed.length) { // all paid: close the run on the server and adopt its final ledger
+      apiPost(`/runs/${this.remoteRun}/finish`).then(r => { if (r.budget) Budget.replaceFromServer(r.budget); }).catch(() => {});
+    }
     this.saveRun(); // keep the outcome even if the user leaves before the hand-off animation ends
     if (this.failed.length) {
       const lost = this.failed.reduce((a, i) => a + this.rows[i].net, 0);

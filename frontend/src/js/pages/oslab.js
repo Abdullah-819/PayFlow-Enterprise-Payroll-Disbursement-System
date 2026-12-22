@@ -92,7 +92,7 @@ const OSLabPage = {
 
   async render() {
     const concepts = [
-      ['Synchronization', 'Mutex-protected company balance, race-condition demo, producer-consumer, readers-writers', 'c4'],
+      ['Synchronization', 'Producer-consumer and readers-writers (the mutex and race demo are live above)', 'c4'],
       ['Deadlock', 'Deadlock demo, detection and Banker\'s algorithm', 'c4'],
       ['Memory management', 'Employee record cache with FIFO / LRU paging, page-fault count', 'c4'],
       ['File system', 'Permissions, journaling for crash recovery, disk scheduling', 'c6'],
@@ -132,6 +132,12 @@ const OSLabPage = {
             <thead><tr><th>Algorithm</th><th class="num">Avg waiting</th><th class="num">Avg turnaround</th><th class="num">Avg response</th><th class="num">Max waiting</th><th class="num">CPU utilisation</th><th class="num">Context switches</th></tr></thead>
             <tbody id="cmp-body"></tbody>
           </table></div>
+        </div>
+        <div class="card c12" id="race-card">
+          <div class="tile-title"><h2>Mutex and race condition <span class="badge info plain" style="margin-left:.5rem">real Python threads</span></h2>
+            <div class="toolbar" style="margin:0"><button id="race-nolock" class="secondary">Run without the mutex</button><button id="race-lock">Run with the mutex</button></div></div>
+          <p class="muted" style="margin:0 0 .6rem">Four threads each add Rs 1 to a shared balance 200 times. The correct total is 800. The server runs real threads, so without a lock their read-modify-write steps interleave and updates are lost.</p>
+          <div class="avg-row" id="race-out"><span class="muted">Press a button to run the experiment on the backend.</span></div>
         </div>
         ${concepts.map(c => `<div class="card planned-tile ${c[2]}"><div class="tile-title" style="margin-bottom:.5rem"><h2>${UI.esc(c[0])}</h2>${UI.badge('Planned', 'info')}</div><p class="muted" style="margin:0;font-size:.88rem">${UI.esc(c[1])}</p></div>`).join('')}
       </div>`;
@@ -302,6 +308,16 @@ const OSLabPage = {
     $('reshuffle').addEventListener('click', () => { this.seed = Math.floor(Math.random() * 1e6); this.setWorkload(this.workload); refresh(); });
     $('algo').addEventListener('change', () => this.draw());
     $('quantum').addEventListener('input', () => { this.draw(); clearTimeout(timer); timer = setTimeout(() => this.compare(), 250); });
+    const race = async useLock => {
+      const out = $('race-out'); out.innerHTML = '<span class="muted">Running 4 real threads...</span>';
+      try {
+        const r = await apiGet('/sync/race-demo?use_lock=' + useLock);
+        out.innerHTML = `<span class="pill">${r.use_lock ? 'With mutex' : 'Without mutex'}</span><span class="pill">Expected ${r.expected}</span><span class="pill">Actual ${r.actual}</span>`
+          + `<span class="pill" style="color:var(--${r.correct ? 'ok' : 'bad'})">${r.correct ? 'Correct: no updates lost' : r.lost_updates + ' updates lost (race condition)'}</span><span class="pill">${r.ms} ms</span>`;
+      } catch { out.innerHTML = '<span class="muted">Start the Python backend to run this demo.</span>'; }
+    };
+    $('race-lock').addEventListener('click', () => race(true));
+    $('race-nolock').addEventListener('click', () => race(false));
     this.draw();
     this.compare();
   },
