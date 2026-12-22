@@ -133,6 +133,13 @@ const OSLabPage = {
             <tbody id="cmp-body"></tbody>
           </table></div>
         </div>
+        <div class="card c12" id="linux-card">
+          <div class="tile-title"><h2>Linux kernel view <span id="lx-badge" class="badge info plain" style="margin-left:.5rem">checking...</span></h2>
+            <div class="toolbar" style="margin:0"><button id="lx-race0" class="secondary">Processes without semaphore</button><button id="lx-race1" class="secondary">Processes with semaphore</button><button id="lx-pay">Pay with worker processes</button></div></div>
+          <div class="avg-row" id="lx-stats"><span class="muted">Waiting for the backend...</span></div>
+          <div class="lx-cores" id="lx-cores"></div>
+          <div class="avg-row" id="lx-out" style="margin-top:.6rem"><span class="muted">Experiments use real OS processes with shared memory and a semaphore as the mutex.</span></div>
+        </div>
         <div class="card c12" id="race-card">
           <div class="tile-title"><h2>Mutex and race condition <span class="badge info plain" style="margin-left:.5rem">real Python threads</span></h2>
             <div class="toolbar" style="margin:0"><button id="race-nolock" class="secondary">Run without the mutex</button><button id="race-lock">Run with the mutex</button></div></div>
@@ -308,6 +315,39 @@ const OSLabPage = {
     $('reshuffle').addEventListener('click', () => { this.seed = Math.floor(Math.random() * 1e6); this.setWorkload(this.workload); refresh(); });
     $('algo').addEventListener('change', () => this.draw());
     $('quantum').addEventListener('input', () => { this.draw(); clearTimeout(timer); timer = setTimeout(() => this.compare(), 250); });
+    // ---- Linux kernel view: live /proc data plus real multi-process experiments ----
+    const fmtB = b => b > 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : Math.round(b / 2 ** 20) + ' MB';
+    const lxPoll = async () => {
+      if (!$('lx-stats')) return clearInterval(this._lx);
+      try {
+        const s = await apiGet('/linux/stats');
+        const b = $('lx-badge');
+        if (!s.available) { b.className = 'badge plain warn'; b.textContent = s.platform + ': /proc not available'; }
+        else { b.className = 'badge plain ok'; b.textContent = 'Linux ' + s.kernel; }
+        const pill = (k, v) => `<span class="pill">${k}<b>${v}</b></span>`;
+        $('lx-stats').innerHTML = s.available
+          ? pill('CPU', s.cpu + '%') + pill('Memory', s.memory.percent + '% (' + fmtB(s.memory.used) + ')') + pill('Load', s.load.load1 + ' / ' + s.load.load5 + ' / ' + s.load.load15)
+            + pill('Running tasks', s.load.running + ' of ' + s.load.tasks) + pill('Server PID', s.pid) + pill('Threads', s.process.threads)
+            + pill('Context switches', s.process.voluntary_ctxt + ' vol / ' + s.process.involuntary_ctxt + ' invol') + pill('Scheduler', (s.sched.policy || '-') + ', nice ' + (s.sched.nice ?? '-'))
+          : pill('System', s.platform) + pill('CPUs', s.cpus) + pill('Server PID', s.pid) + `<span class="muted">${UI.esc(s.note || '')} Run the backend on Linux to see live kernel data.</span>`;
+        $('lx-cores').innerHTML = (s.cores || []).map((c, i) => `<div class="lx-core" title="CPU ${i}: ${c}%"><i style="height:${Math.max(3, c)}%"></i><span>${i}</span></div>`).join('');
+      } catch { $('lx-badge').className = 'badge plain warn'; $('lx-badge').textContent = 'backend offline'; $('lx-stats').innerHTML = '<span class="muted">Start the Python backend to see kernel data.</span>'; }
+    };
+    clearInterval(this._lx); lxPoll(); this._lx = setInterval(lxPoll, 1500);
+    const pillx = (k, v, c) => `<span class="pill"${c ? ` style="color:var(--${c})"` : ''}>${k}<b>${v}</b></span>`;
+    const showRace = r => pillx('', r.use_lock ? 'With semaphore' : 'Without semaphore') + pillx('Expected', r.expected) + pillx('Actual', r.actual)
+      + pillx('', r.correct ? 'Correct: no updates lost' : r.lost_updates + ' updates lost (race condition)', r.correct ? 'ok' : 'bad') + pillx('PIDs', r.pids.join(', ')) + pillx('Time', r.ms + ' ms');
+    const raceBtn = useLock => async () => { $('lx-out').innerHTML = '<span class="muted">Starting 4 processes...</span>';
+      try { $('lx-out').innerHTML = showRace(await apiGet('/linux/process-race?use_lock=' + useLock)); } catch { $('lx-out').innerHTML = '<span class="muted">Start the Python backend to run this.</span>'; } };
+    $('lx-race0').addEventListener('click', raceBtn(false)); $('lx-race1').addEventListener('click', raceBtn(true));
+    $('lx-pay').addEventListener('click', async () => {
+      $('lx-out').innerHTML = '<span class="muted">Starting 3 worker processes...</span>';
+      try {
+        const r = await apiPost('/linux/disburse?workers=3');
+        $('lx-out').innerHTML = pillx('Paid', r.paid + ' of ' + (r.paid + r.failed), r.failed ? 'bad' : 'ok') + pillx('Balance', r.balance_exact ? 'exact' : 'MISMATCH', r.balance_exact ? 'ok' : 'bad')
+          + r.workers.map(w => pillx('Worker pid ' + w.pid, 'paid ' + w.paid + (w.cpu != null ? ', core ' + w.cpu : '') + (w.nice != null ? ', nice ' + w.nice : ''))).join('') + pillx('Time', r.ms + ' ms');
+      } catch { $('lx-out').innerHTML = '<span class="muted">Start the Python backend to run this.</span>'; }
+    });
     const race = async useLock => {
       const out = $('race-out'); out.innerHTML = '<span class="muted">Running 4 real threads...</span>';
       try {

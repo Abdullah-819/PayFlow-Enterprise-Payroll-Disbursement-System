@@ -149,3 +149,14 @@ def test_race_demo_lock_vs_no_lock(client):
     racy = client.get("/api/sync/race-demo", params={"use_lock": False}).json()
     assert racy["lost_updates"] > 0 and racy["actual"] < racy["expected"]
     assert client.get("/api/sync/race-demo", params={"threads": 99}).status_code == 422
+
+
+def test_linux_endpoints(client):
+    s = client.get("/api/linux/stats").json()
+    assert "available" in s and s["pid"]
+    assert "threads" in client.get("/api/linux/threads").json()
+    r = client.get("/api/linux/process-race", params={"use_lock": True, "processes": 2, "per_process": 50}).json()
+    assert r["correct"]
+    d = client.post("/api/linux/disburse", params={"workers": 2}).json()
+    assert d["paid"] > 0 and d["failed"] == 0 and len(d["workers"]) == 2
+    assert client.get("/api/linux/process-race", params={"processes": 99}).status_code == 422

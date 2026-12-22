@@ -98,3 +98,13 @@ The disbursement is executed by the FastAPI backend, so the OS concepts are real
 - `GET /api/sync/race-demo?use_lock=false` runs real threads on a shared counter: without the mutex updates are lost (a race condition), with it the total is exact. It is shown on the OS Lab page.
 
 Tests: `cd backend && .\venv\Scripts\python.exe -m pytest` (67 pass, including three threads paying at once).
+
+## Running on Linux
+
+The backend uses real Linux facilities, with safe fallbacks on other systems:
+
+- **/proc** (`src/linux/procfs.py`): live CPU (total and per core), memory, load average, the server's kernel threads, context switches, scheduling policy, nice value and CPU affinity. Shown in the OS Lab "Linux kernel view".
+- **Processes and IPC** (`src/linux/ipc.py`): worker *processes* (fork) share the company balance through POSIX shared memory; a semaphore is the mutex; a queue carries jobs between processes; each worker sets its own `nice` value and pins itself to a CPU core.
+- `GET /api/linux/stats`, `GET /api/linux/threads`, `GET /api/linux/process-race?use_lock=`, `POST /api/linux/disburse`.
+
+Run it: `./scripts/run-linux.sh` (or `docker build -t payflow . && docker run -p 8000:8000 -p 5500:5500 payflow`), then check everything with `./scripts/linux_check.sh`.

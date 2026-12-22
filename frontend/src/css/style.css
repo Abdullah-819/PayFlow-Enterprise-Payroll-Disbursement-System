@@ -833,3 +833,9 @@ tr.row-shake { animation: shake .5s; }
 .dev small { font-size: .7rem; color: var(--side-muted); }
 .devs + .sidebar-foot { margin-top: 0; }
 @media (max-height: 760px) { .dev small { display: none; } .dev { padding: .2rem .4rem; } }
+
+/* Linux kernel view */
+.lx-cores { display: flex; gap: 5px; align-items: flex-end; height: 64px; margin-top: .6rem; }
+.lx-core { flex: 1; max-width: 34px; height: 100%; position: relative; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+.lx-core i { display: block; width: 100%; background: linear-gradient(180deg, var(--accent), var(--brand)); transition: height .5s; }
+.lx-core span { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: .6rem; color: var(--muted); }
